@@ -235,6 +235,27 @@
       // soft tint behind the chosen category) or "list" (2C, the default).
       root.classList.add(layout === "tabs" ? "pm-tabs" : layout === "tint" ? "pm-tint" : "pm-plain");
 
+      // Many headings (2026-11-07: the last AIOS run had more categories than fit, and the outermost headings ended up
+      // off screen or cut). When the row doesn't fit on one line it wraps onto more lines instead, so every heading shows
+      // in full on every screen. Measured, not counted: it depends on the font, the words and the screen width.
+      function fitMenu() {
+        root.classList.remove("pm-wrap");
+        var vw = document.documentElement.clientWidth;
+        var cut = menu.scrollWidth > menu.clientWidth + 1 || tabs.some(function (t) {
+          var r = t.getBoundingClientRect(), bb = t.firstChild;
+          return r.width > 0 && (r.left < -0.5 || r.right > vw + 0.5 || bb.scrollWidth > bb.clientWidth + 1);
+        });
+        if (cut) root.classList.add("pm-wrap");
+      }
+      fitMenu();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMenu);
+      var lastW = root.clientWidth;
+      if (window.ResizeObserver) {
+        new ResizeObserver(function () { if (root.clientWidth !== lastW) { lastW = root.clientWidth; fitMenu(); } }).observe(root);
+      } else {
+        window.addEventListener("resize", fitMenu);
+      }
+
       function select(tab, focus) {
         tabs.forEach(function (t) {
           var on = t === tab;
@@ -286,6 +307,84 @@
         });
       }
     });
+    wireSpecialDays();
+  }
+
+  /**
+   * Avvikande öppettider (2026-11-30, config/specialDays.ts): the salon's own days ("Julafton 10:00–14:00", a Friday
+   * closed) under the opening hours. A day that has been goes, at most six are shown, and on such a day today's row in
+   * the week says today's hours. The block comes with the published page and from site-data (syncSpecialDom).
+   */
+  function localIso(d) {
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function syncSpecialDom(days) {
+    Array.prototype.forEach.call(document.querySelectorAll(".hours-special"), function (b) { b.parentNode.removeChild(b); });
+    if (!days || !days.length) return;
+    Array.prototype.forEach.call(document.querySelectorAll(".hours-list"), function (list) {
+      if (list.classList.contains("hours-placeholder")) return;
+      var block = document.createElement("div");
+      block.className = "hours-special";
+      var title = document.createElement("p");
+      title.className = "hs-title";
+      title.textContent = "Avvikande öppettider";
+      var ul = document.createElement("ul");
+      ul.className = "hs-list";
+      days.forEach(function (d) {
+        var li = document.createElement("li");
+        li.setAttribute("data-date", d.date);
+        if (d.hours) { li.setAttribute("data-open", d.hours.open); li.setAttribute("data-close", d.hours.close); }
+        var day = document.createElement("span");
+        day.className = "hs-day";
+        day.textContent = d.label || d.date;
+        var time = document.createElement("span");
+        time.className = "hs-time";
+        time.textContent = d.hours ? d.hours.open + "–" + d.hours.close : "Stängt";
+        li.appendChild(day);
+        li.appendChild(time);
+        ul.appendChild(li);
+      });
+      block.appendChild(title);
+      block.appendChild(ul);
+      list.parentNode.insertBefore(block, list.nextSibling);
+    });
+  }
+  /** Lined up with the week above it, however the page places that (centred in a card, to the right, full width). */
+  function alignSpecial(block) {
+    var list = block.previousElementSibling;
+    if (!list || !list.classList.contains("hours-list") || !window.getComputedStyle) return;
+    var cs = getComputedStyle(list), l = parseFloat(cs.marginLeft) || 0, r = parseFloat(cs.marginRight) || 0;
+    block.style.maxWidth = cs.maxWidth;
+    // "auto" margins come back as numbers: equal on both sides is centred, only on the left is to the right
+    block.style.marginLeft = l > 0.5 && Math.abs(l - r) < 1 ? "auto" : l > 0.5 && r < 0.5 ? "auto" : "";
+    block.style.marginRight = l > 0.5 && Math.abs(l - r) < 1 ? "auto" : "";
+  }
+  function wireSpecialDays() {
+    var today = localIso(new Date()), todays = null;
+    Array.prototype.forEach.call(document.querySelectorAll(".hours-special"), function (block) {
+      alignSpecial(block);
+      var shown = 0;
+      Array.prototype.forEach.call(block.querySelectorAll("li[data-date]"), function (li) {
+        var date = li.getAttribute("data-date");
+        if (date < today) { li.parentNode.removeChild(li); return; }
+        li.hidden = ++shown > 6;
+        if (date === today) {
+          li.classList.add("is-today");
+          todays = { open: li.getAttribute("data-open"), close: li.getAttribute("data-close") };
+        }
+      });
+      if (!shown) block.hidden = true;
+    });
+    if (!todays) return;
+    // today's row in the week shows today's real hours
+    Array.prototype.forEach.call(document.querySelectorAll(".hours-list li.is-today .hd-time"), function (t) {
+      var li = t.parentNode;
+      if (li.classList.contains("is-special")) return;
+      li.classList.add("is-special");
+      var parts = t.querySelectorAll("span");
+      if (todays.open && parts.length === 2) { parts[0].textContent = todays.open; parts[1].textContent = todays.close; }
+      else t.textContent = todays.open ? todays.open + "–" + todays.close : "Stängt";
+    });
   }
 
   /**
@@ -336,6 +435,8 @@
    */
   function wireFaqMenu() {
     Array.prototype.forEach.call(document.querySelectorAll(".faq-block.is-menu"), function (block) {
+      // once only: init() called this twice (2026-12-04), so every menu FAQ showed two menus and two answers
+      if (block.classList.contains("is-ready")) return;
       var list = block.querySelector(".faq-list");
       var items = list ? Array.prototype.slice.call(list.querySelectorAll(".faq-item")) : [];
       if (items.length < 2) return;
@@ -852,8 +953,10 @@
       if (e.key === "Escape" && backdrop.classList.contains("is-open")) close();
     });
     if (confirmBtn) {
+      // This flow only ever pretends, whatever the page says.
+      markModalAsDemo(backdrop, confirmBtn);
       confirmBtn.addEventListener("click", function () {
-        if (successLine) successLine.textContent = "Bokat: " + selectedLabel;
+        if (successLine) successLine.textContent = demoDoneLine();
         backdrop.classList.add("is-done");
       });
     }
@@ -1139,6 +1242,98 @@
     };
   }
 
+  // A demo must never read like a real booking (2026-11-07): a real customer on a demo site saw "Din tid är bokad"
+  // though nothing was saved anywhere, and the salon never heard of it.
+  var DEMO_NOTE = "Exempel: det här är en demo av hemsidan. Ingen tid bokas och inget skickas.";
+  var DEMO_CONFIRM_LABEL = "Visa exempel på bekräftelse";
+  function salonPhone() {
+    var tel = document.querySelector('a[href^="tel:"]');
+    return tel ? (tel.textContent || "").trim() : "";
+  }
+  function demoContactLine() {
+    var number = salonPhone();
+    return number ? "Vill du boka? Ring salongen på " + number + "." : "Vill du boka? Kontakta salongen direkt.";
+  }
+
+  // The booking system being slow or down must show up as exactly that (2026-11-07). A failed or hanging request used
+  // to look like "Inga lediga tider" (or a calendar that offered every time), or load for ever, and the customer left
+  // without ringing the salon.
+  var API_TIMEOUT_MS = 7000;
+  var QUICK_TIMEOUT_MS = 3000; // "first free week" only decides which week to open on, so it never holds the calendar back long
+  var BOOKING_TIMEOUT_MS = 20000;
+  // The salon's subscription has ended (backend config/subscription.ts, 2026-12-08): the page stays, but every way to
+  // book becomes the salon's phone number. Set from site-data's phoneOnly before the booking is wired.
+  var bookingByPhoneOnly = false;
+  function phoneOnlyText() {
+    var number = salonPhone();
+    return number ? "Ring salongen på " + number + " så bokar de en tid åt dig." : "Kontakta salongen direkt så bokar de en tid åt dig.";
+  }
+  function bookingDownText() {
+    if (bookingByPhoneOnly) return phoneOnlyText();
+    var number = salonPhone();
+    return "Bokningen fungerar inte just nu. " + (number ? "Ring salongen på " + number + " så hjälper de dig." : "Kontakta salongen direkt så hjälper de dig.");
+  }
+  // After a booking request that got no answer the booking may still have gone through: a second try would then look
+  // like "taken by someone else", so the customer is told to check before trying again.
+  function bookingUnconfirmedText() {
+    var number = salonPhone();
+    return "Vi kunde inte bekräfta bokningen. Den kan ändå ha gått igenom, så titta efter ett bekräftelsemejl innan du försöker igen" + (number ? " eller ring salongen på " + number + "." : ".");
+  }
+  // fetch that gives up after `ms`. An answer of any kind resolves; callers decide what a bad status means.
+  function apiFetch(url, options, ms) {
+    return new Promise(function (resolve, reject) {
+      var finished = false;
+      var ctl = window.AbortController ? new AbortController() : null;
+      var timer = setTimeout(function () {
+        if (finished) return;
+        finished = true;
+        if (ctl) { try { ctl.abort(); } catch (e) {} }
+        reject(new Error("timeout"));
+      }, ms || API_TIMEOUT_MS);
+      var opts = {};
+      Object.keys(options || {}).forEach(function (k) { opts[k] = options[k]; });
+      if (ctl) opts.signal = ctl.signal;
+      fetch(url, opts).then(
+        function (r) { if (finished) return; finished = true; clearTimeout(timer); resolve(r); },
+        function (e) { if (finished) return; finished = true; clearTimeout(timer); reject(e); }
+      );
+    });
+  }
+  // A read: anything but a good answer is a failure, never an empty list.
+  function apiJson(url, ms) {
+    return apiFetch(url, undefined, ms).then(function (r) {
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    });
+  }
+  function downNote(retry) {
+    var box = document.createElement("div");
+    box.className = "bf-down";
+    box.setAttribute("role", "alert");
+    var text = document.createElement("p");
+    text.textContent = bookingDownText();
+    box.appendChild(text);
+    var again = document.createElement("button");
+    again.type = "button";
+    again.className = "chip-link-btn";
+    again.textContent = "Försök igen";
+    again.addEventListener("click", retry);
+    box.appendChild(again);
+    return box;
+  }
+  function demoDoneLine() {
+    return "Ingen tid har bokats: det här var ett exempel. " + demoContactLine();
+  }
+  // The older #bdBackdrop modal: its check mark and "Vi ser fram emot ditt besök" are in the page's own HTML.
+  function markModalAsDemo(backdrop, confirmBtn) {
+    var note = document.createElement("p");
+    note.className = "bf-demo-note";
+    note.textContent = DEMO_NOTE;
+    if (confirmBtn.parentNode) confirmBtn.parentNode.insertBefore(note, confirmBtn);
+    confirmBtn.textContent = DEMO_CONFIRM_LABEL;
+    backdrop.querySelectorAll(".bd-success .check, .bd-success .fine").forEach(function (n) { n.hidden = true; n.style.display = "none"; });
+  }
+
   function createConfirmModal(apiBase, companyId, isLive) {
     var backdrop = document.getElementById("bdBackdrop");
     if (!backdrop) return null;
@@ -1149,6 +1344,8 @@
     var confirmBtn = document.getElementById("bdConfirm");
     var successLine = document.getElementById("bdSuccessLine");
     var pending = null; // { label, dateStr, timeLabel, staffId, serviceIds, serviceLabel, durationMinutes, btn, onDone }
+    var confirmLabel = isLive ? "Bekräfta bokning" : DEMO_CONFIRM_LABEL;
+    if (!isLive && confirmBtn) markModalAsDemo(backdrop, confirmBtn);
 
     // Sites built before first/last name were split only have one "Namn"
     // field (#bdName): relabel it Förnamn and add Efternamn right after it.
@@ -1209,7 +1406,7 @@
       if (lastNameInput) lastNameInput.value = "";
       if (phone) phone.reset();
       showFormError("");
-      if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = "Bekräfta bokning"; }
+      if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = confirmLabel; }
       backdrop.classList.add("is-open");
     }
     function close() { backdrop.classList.remove("is-open"); }
@@ -1233,13 +1430,13 @@
           setTimeout(function () {
             markDemoBooked(pending.dateStr, pending.timeLabel, pending.staffId, pending.durationMinutes);
             backdrop.classList.add("is-done");
-            if (successLine) successLine.textContent = "Bokat: " + pending.label;
+            if (successLine) successLine.textContent = demoDoneLine();
             if (pending.btn) pending.btn.disabled = true;
             if (pending.onDone) pending.onDone(true);
           }, 500);
           return;
         }
-        fetch(apiBase + "/bookings/" + companyId, {
+        apiFetch(apiBase + "/bookings/" + companyId, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -1252,9 +1449,15 @@
             customerName: (nameInput ? nameInput.value.trim() : "") + " " + (lastNameInput ? lastNameInput.value.trim() : ""),
             customerPhone: phone ? phone.value() : "",
           }),
-        })
+        }, BOOKING_TIMEOUT_MS)
           .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, status: r.status, body: body }; }); })
           .then(function (res) {
+            if (res.status >= 500) {
+              confirmBtn.disabled = false;
+              confirmBtn.textContent = confirmLabel;
+              showFormError(bookingUnconfirmedText());
+              return;
+            }
             if (res.status === 400) {
               confirmBtn.disabled = false;
               confirmBtn.textContent = "Bekräfta bokning";
@@ -1271,10 +1474,9 @@
             if (pending.onDone) pending.onDone(res.ok);
           })
           .catch(function () {
-            backdrop.classList.remove("is-open");
             confirmBtn.disabled = false;
-            confirmBtn.textContent = "Bekräfta bokning";
-            if (successLine) successLine.textContent = "Kunde inte nå bokningssystemet just nu.";
+            confirmBtn.textContent = confirmLabel;
+            showFormError(bookingUnconfirmedText());
           });
       });
     }
@@ -1474,9 +1676,10 @@
       link.textContent = "Visa nästa lediga tid";
       link.addEventListener("click", function () {
         var staffParam = selectedStaffId ? "&staffId=" + selectedStaffId : "";
-        fetch(apiBase + "/bookings/" + companyId + "/next-available?durationMinutes=" + selectedDurationMinutes() + "&from=" + fromDateStr + staffParam)
-          .then(function (r) { return r.ok ? r.json() : null; })
+        apiJson(apiBase + "/bookings/" + companyId + "/next-available?durationMinutes=" + selectedDurationMinutes() + "&from=" + fromDateStr + staffParam)
+          .catch(function () { return "down"; })
           .then(function (next) {
+            if (next === "down") { nextAvailEl.textContent = bookingDownText(); return; }
             if (!next) { nextAvailEl.textContent = "Ingen ledig tid hittades den närmaste tiden."; return; }
             var target = new Date(next.date + "T00:00:00");
             var monday = startOfWeek(0);
@@ -1497,6 +1700,8 @@
         days.push(d);
       }
       if (nextAvailEl) nextAvailEl.style.display = "none";
+      var staleDown = grid.parentNode.querySelector(".bf-down");
+      if (staleDown) staleDown.parentNode.removeChild(staleDown);
       grid.classList.add("is-loading");
 
       if (staffSelect && selectedStaffId) {
@@ -1504,12 +1709,12 @@
         Promise.all(
           days.map(function (d) {
             var dateStr = isoDate(d);
-            return fetch(apiBase + "/bookings/" + companyId + "/availability?staffId=" + selectedStaffId + "&date=" + dateStr + "&durationMinutes=" + duration)
-              .then(function (r) { return r.json(); })
+            return apiJson(apiBase + "/bookings/" + companyId + "/availability?staffId=" + selectedStaffId + "&date=" + dateStr + "&durationMinutes=" + duration)
               .then(function (res) { return { dateStr: dateStr, slots: res.slots || [], closed: !!res.closed }; })
-              .catch(function () { return { dateStr: dateStr, slots: [] }; });
+              .catch(function () { return { dateStr: dateStr, slots: [], failed: true }; });
           })
         ).then(function (results) {
+          if (results.some(function (r) { return r.failed; }) && !results.some(function (r) { return r.slots.length > 0; })) { showCalendarDown(); return; }
           var perDay = {};
           var closedDays = {};
           results.forEach(function (r) { perDay[r.dateStr] = r.slots; if (r.closed) closedDays[r.dateStr] = true; });
@@ -1521,15 +1726,22 @@
       }
 
       // Legacy mode — unchanged from before multi-staff/services existed.
-      fetch(apiBase + "/bookings/" + companyId + "?from=" + isoDate(days[0]) + "&to=" + isoDate(days[6]))
-        .then(function (r) { return r.json(); })
+      apiJson(apiBase + "/bookings/" + companyId + "?from=" + isoDate(days[0]) + "&to=" + isoDate(days[6]))
         .then(function (existing) {
           var taken = {};
           (existing || []).forEach(function (b) { taken[b.booking_date + "|" + b.time_label] = true; });
           renderGridLegacy(days, taken);
         })
-        .catch(function () { renderGridLegacy(days, {}); })
+        // Not "every time is free": the customer would pick one and only then find the booking system is down.
+        .catch(showCalendarDown)
         .then(function () { grid.classList.remove("is-loading"); });
+    }
+    function showCalendarDown() {
+      grid.classList.remove("is-loading");
+      grid.innerHTML = "";
+      var old = grid.parentNode.querySelector(".bf-down");
+      if (old) old.parentNode.removeChild(old);
+      grid.parentNode.insertBefore(downNote(render), grid.nextSibling);
     }
 
     navBtns.forEach(function (btn) {
@@ -1756,6 +1968,11 @@
     var companyId = popup.getAttribute("data-company-id");
     var apiBase = popup.getAttribute("data-api-base") || "";
     var isLive = popup.getAttribute("data-live") === "true";
+    // The sales film (backend tutorialVideo.ts, 2026-12-05): a demo site played inside the film's own frame with #film
+    // shows the booking as the salon's customers will see it once it is live ("Din tid är bokad"). Still nothing is
+    // sent: every call stays the demo's. Never on a page opened on its own, so a real visitor never gets this.
+    var filmMode = !isLive && window.top !== window && /(^|[#&])film(&|$)/.test(location.hash);
+    var looksLive = isLive || filmMode;
     var useHairStep = popup.getAttribute("data-hair-step") !== "false";
 
     // ---- static frame ----
@@ -1783,7 +2000,8 @@
     var nextBtn = mk("button", "bf-next");
     nextBtn.type = "button";
     foot.appendChild(nextBtn);
-    [head, progress, summary, body, foot].forEach(function (n) { modal.appendChild(n); });
+    var demoNote = looksLive ? null : mk("p", "bf-demo-note", DEMO_NOTE);
+    [head, demoNote, progress, summary, body, foot].forEach(function (n) { if (n) modal.appendChild(n); });
 
     // ---- state ----
     var state = null;
@@ -1796,8 +2014,7 @@
     function loadStaff() {
       if (staffList) return Promise.resolve(staffList);
       if (!isLive) { staffList = DEMO_STAFF; return Promise.resolve(staffList); }
-      return fetch(apiBase + "/bookings/" + companyId + "/staff")
-        .then(function (r) { return r.json(); })
+      return apiJson(apiBase + "/bookings/" + companyId + "/staff")
         .then(function (rows) { staffList = Array.isArray(rows) ? rows : []; return staffList; })
         .catch(function () { return null; });
     }
@@ -1845,11 +2062,7 @@
       var picks = [];
       var a = state.answers;
       if (a.hairLength) picks.push("Hår: " + a.hairLength.toLowerCase() + (a.hairThickness ? ", " + (a.hairThickness === HAIR_TYPE_UNSURE ? "tjocklek okänd" : a.hairThickness.toLowerCase()) : ""));
-      if (state.staff) picks.push(state.staff === "any" ? "Vem som helst" : state.staff.name);
-      if (state.slot) picks.push(fmtSlot(state.slot.dateStr, state.slot.time));
-      // Always two lines (an empty one to start with), so the first answer
-      // doesn't push the options down mid-click.
-      summary.appendChild(mk("div", "bf-summary-picks", picks.length ? picks.join(" · ") : " "));
+      if (picks.length) summary.appendChild(mk("div", "bf-summary-picks", picks.join(" · ")));
     }
 
     function setFooter(label, enabled, onClick) {
@@ -1868,10 +2081,13 @@
       body.innerHTML = "";
       body.scrollTop = 0;
       dismissPicker = null;
+      body.classList.remove("is-loading");
+      modal.setAttribute("data-step", step.indexOf("q:") === 0 ? "question" : step);
       renderSummary();
+      // the summary line is for the steps before the details; there the card says it all, once
+      summary.hidden = step === "details" || step === "done";
       if (step === "variant") renderVariantStep();
       else if (step.indexOf("q:") === 0) renderQuestionStep(step.slice(2));
-      else if (step === "staff") renderStaffStep();
       else if (step === "time") renderTimeStep();
       else if (step === "details") renderDetailsStep();
       else renderDoneStep();
@@ -1984,45 +2200,6 @@
       updateQuestionFooter(qid);
     }
 
-    // ---- step: stylist ----
-    function renderStaffStep() {
-      title.textContent = "Välj frisör";
-      setFooter(null);
-      var holder = mk("div", "bf-tiles bf-staff");
-      body.appendChild(holder);
-      holder.appendChild(mk("p", "bf-hint", "Hämtar personal…"));
-      loadStaff().then(function (list) {
-        if (steps[stepIndex] !== "staff") return;
-        holder.innerHTML = "";
-        if (!list) { holder.appendChild(mk("p", "bf-hint", "Kunde inte nå bokningssystemet just nu. Försök igen om en stund.")); return; }
-        if (list.length === 0) { holder.appendChild(mk("p", "bf-hint", "Onlinebokningen öppnar inom kort. Hör av dig direkt till oss så hjälper vi dig hitta en tid.")); return; }
-        function staffTile(label, sub, avatarNode, value) {
-          var tile = mk("button", "bf-tile bf-staff-tile");
-          tile.type = "button";
-          tile.setAttribute("aria-pressed", String(state.staff === value || (state.staff && value && state.staff.id === value.id)));
-          tile.appendChild(avatarNode);
-          tile.appendChild(mk("span", "bf-tile-label", label));
-          if (sub) tile.appendChild(mk("span", "bf-tile-sub", sub));
-          tile.addEventListener("click", function () {
-            state.staff = value;
-            state.slot = null;
-            state.weekOffset = 0;
-            state.weekPicked = false;
-            next();
-          });
-          return tile;
-        }
-        if (list.length > 1) {
-          var anyAvatar = mk("span", "bf-avatar is-any");
-          anyAvatar.innerHTML = ANYONE_ICON;
-          holder.appendChild(staffTile("Vem som helst", "Första lediga tid", anyAvatar, "any"));
-        }
-        list.forEach(function (s) {
-          holder.appendChild(staffTile(s.name, s.title || "", mk("span", "bf-avatar", initials(s.name)), s));
-        });
-      });
-    }
-
     // ---- step: time ----
     function candidateStaff() {
       return state.staff === "any" ? (staffList || []) : [state.staff];
@@ -2042,15 +2219,56 @@
         return Promise.resolve(0);
       }
       var staffParam = state.staff === "any" ? "" : "&staffId=" + state.staff.id;
-      return fetch(apiBase + "/bookings/" + companyId + "/next-available?durationMinutes=" + duration + staffParam + serviceParam())
-        .then(function (r) { return r.ok ? r.json() : null; })
+      return apiJson(apiBase + "/bookings/" + companyId + "/next-available?durationMinutes=" + duration + staffParam + serviceParam(), QUICK_TIMEOUT_MS)
         .then(function (n) { return n && n.date ? weekOffsetOf(n.date) : 0; })
         .catch(function () { return 0; });
     }
 
     function renderTimeStep() {
+      // 2026-11-14 (Edwin: the booking should be simpler and better looking, above all on a phone). One step for
+      // "with whom and when": the stylists as a row of choices on top ("Vem som helst" already chosen), the week as
+      // seven day buttons that say how many times each has, and the chosen day's times as large buttons. The first
+      // day with a free time is already open, so the next free time is on screen without a tap. The old step with
+      // one stylist per tile and the seven narrow columns of small times are gone.
       title.textContent = "Välj tid";
       setFooter(null);
+      var wait = mk("p", "bf-hint", "Hämtar lediga tider…");
+      body.appendChild(wait);
+      loadStaff().then(function (list) {
+        if (steps[stepIndex] !== "time") return;
+        body.innerHTML = "";
+        if (!list) { body.appendChild(downNote(function () { goTo(stepIndex); })); return; }
+        if (list.length === 0) { body.appendChild(mk("p", "bf-hint", "Onlinebokningen öppnar inom kort. Hör av dig direkt till oss så hjälper vi dig hitta en tid.")); return; }
+        if (!state.staff) state.staff = list.length === 1 ? list[0] : "any";
+        buildTimeStep(list);
+      });
+    }
+    function buildTimeStep(list) {
+      // ---- with whom ----
+      if (list.length > 1) {
+        var who = mk("div", "bf-who");
+        who.setAttribute("role", "group");
+        who.setAttribute("aria-label", "Välj frisör");
+        var whoBtn = function (label, value, avatar) {
+          var b = mk("button", "bf-who-btn");
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(state.staff === value || (state.staff && value && state.staff.id && state.staff.id === value.id)));
+          b.appendChild(avatar);
+          b.appendChild(mk("span", null, label));
+          b.addEventListener("click", function () {
+            state.staff = value; state.slot = null; state.dayStr = null; state.weekPicked = false; state.notice = "";
+            goTo(stepIndex);
+          });
+          return b;
+        };
+        var anyAvatar = mk("span", "bf-avatar is-any");
+        anyAvatar.innerHTML = ANYONE_ICON;
+        who.appendChild(whoBtn("Vem som helst", "any", anyAvatar));
+        list.forEach(function (p) { who.appendChild(whoBtn(p.name, p, mk("span", "bf-avatar", initials(p.name)))); });
+        body.appendChild(who);
+      }
+
+      // ---- which week ----
       var calHead = mk("div", "booking-cal-head");
       var prev = mk("button", "booking-cal-nav", "‹");
       prev.type = "button";
@@ -2073,14 +2291,19 @@
       picker.setAttribute("role", "dialog");
       picker.setAttribute("aria-label", "Välj vecka");
       calHead.appendChild(picker);
-      var grid = mk("div", "booking-cal-grid");
       var note = mk("p", "booking-cal-next-available");
       note.hidden = true;
+      var daysRow = mk("div", "bf-days");
+      daysRow.setAttribute("role", "group");
+      daysRow.setAttribute("aria-label", "Välj dag");
+      var slotsBox = mk("div", "bf-slots");
+      slotsBox.setAttribute("aria-live", "polite");
       body.appendChild(calHead);
-      body.appendChild(grid);
       body.appendChild(note);
-      prev.addEventListener("click", function () { if (state.weekOffset > 0) { state.weekOffset--; closePicker(); loadWeek(); } });
-      nxt.addEventListener("click", function () { state.weekOffset++; closePicker(); loadWeek(); });
+      body.appendChild(daysRow);
+      body.appendChild(slotsBox);
+      prev.addEventListener("click", function () { if (state.weekOffset > 0) { state.weekOffset--; state.dayStr = null; closePicker(); loadWeek(); } });
+      nxt.addEventListener("click", function () { state.weekOffset++; state.dayStr = null; closePicker(); loadWeek(); });
       range.addEventListener("click", function () {
         if (!picker.hidden) { closePicker(); return; }
         var monday = startOfWeek(state.weekOffset);
@@ -2145,6 +2368,7 @@
             }
             row.addEventListener("click", function () {
               state.weekOffset = offset;
+              state.dayStr = null;
               closePicker();
               loadWeek();
             });
@@ -2154,7 +2378,56 @@
         }
       }
 
-      function loadWeek() {
+      // What the week holds, kept so a tap on another day only redraws the times.
+      var week = null;
+      function drawDays() {
+        var todayStr = isoDate(new Date());
+        daysRow.innerHTML = "";
+        week.days.forEach(function (d) {
+          var dateStr = isoDate(d), n = (week.perDay[dateStr] || []).length, closed = week.closedDays[dateStr];
+          var b = mk("button", "bf-day" + (dateStr === todayStr ? " is-today" : "") + (n ? "" : " is-empty"));
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(dateStr === state.dayStr));
+          var why = n ? n + (n === 1 ? " tid" : " tider") : dateStr < todayStr ? "" : closed ? (typeof closed === "string" ? closed : "Stängt") : "Fullt";
+          b.setAttribute("aria-label", WEEKDAY_SHORT[d.getDay()] + " " + d.getDate() + " " + MONTHS_SHORT[d.getMonth()] + (why ? ", " + why : ""));
+          b.appendChild(mk("span", "bf-day-wd", dateStr === todayStr ? "Idag" : WEEKDAY_SHORT[d.getDay()]));
+          b.appendChild(mk("span", "bf-day-dt", String(d.getDate())));
+          b.appendChild(mk("span", "bf-day-n", why || " "));
+          b.addEventListener("click", function () { state.dayStr = dateStr; drawDays(); drawSlots(); });
+          daysRow.appendChild(b);
+        });
+      }
+      function drawSlots() {
+        slotsBox.innerHTML = "";
+        var dateStr = state.dayStr, slots = (week.perDay[dateStr] || []).slice();
+        var d = new Date(dateStr + "T00:00:00");
+        slotsBox.appendChild(mk("h3", "bf-slots-day", WEEKDAY_LONG[d.getDay()] + " " + d.getDate() + " " + MONTHS_LONG[d.getMonth()].toLowerCase()));
+        if (!slots.length) {
+          var closed = week.closedDays[dateStr];
+          slotsBox.appendChild(mk("p", "bf-slots-none", closed === true ? "Stängt den här dagen." : typeof closed === "string" ? closed + "." : "Inga lediga tider den här dagen."));
+          return;
+        }
+        [["Förmiddag", 0, 720], ["Eftermiddag", 720, 1020], ["Kväll", 1020, 1441]].forEach(function (part) {
+          var inPart = slots.filter(function (t) { var m = hmToMin(t); return m >= part[1] && m < part[2]; });
+          if (!inPart.length) return;
+          slotsBox.appendChild(mk("p", "bf-slots-part", part[0]));
+          var grid = mk("div", "bf-slot-grid");
+          inPart.forEach(function (time) {
+            var b = mk("button", "slot-btn bf-slot", time);
+            b.type = "button";
+            b.addEventListener("click", function () {
+              state.slot = { dateStr: dateStr, time: time, staffId: week.whoHas[dateStr + "|" + time][0] };
+              state.notice = "";
+              next();
+            });
+            grid.appendChild(b);
+          });
+          slotsBox.appendChild(grid);
+        });
+      }
+
+      // `auto`: the 15 second refresh. If that one fails the customer keeps the times already on screen.
+      function loadWeek(auto) {
         var monday = startOfWeek(state.weekOffset);
         setRangeLabel(range, monday);
         prev.disabled = state.weekOffset <= 0;
@@ -2164,10 +2437,10 @@
         nxt.disabled = isoDate(nextMonday) > lastBookable;
         var days = [];
         for (var i = 0; i < 7; i++) { var d = new Date(monday); d.setDate(d.getDate() + i); days.push(d); }
-        grid.classList.add("is-loading");
-        note.hidden = true;
+        body.classList.add("is-loading");
         var people = candidateStaff();
         var duration = state.service.durationMinutes;
+        var asked = state.staff, askedWeek = state.weekOffset;
         var jobs = [];
         days.forEach(function (d) {
           people.forEach(function (p) {
@@ -2180,24 +2453,40 @@
               jobs.push(Promise.resolve({ dateStr: dateStr, staffId: p.id, slots: demoSlotsForDate(dateStr, p.id, duration), closed: d.getDay() === 0 }));
               return;
             }
-            jobs.push(fetch(apiBase + "/bookings/" + companyId + "/availability?staffId=" + p.id + "&date=" + dateStr + "&durationMinutes=" + duration + serviceParam())
-              .then(function (r) { return r.json(); })
+            jobs.push(apiJson(apiBase + "/bookings/" + companyId + "/availability?staffId=" + p.id + "&date=" + dateStr + "&durationMinutes=" + duration + serviceParam())
               .then(function (res) { return { dateStr: dateStr, staffId: p.id, slots: res.slots || [], closed: !!res.closed, timeOff: !!res.timeOff }; })
-              .catch(function () { return { dateStr: dateStr, staffId: p.id, slots: [], closed: false }; }));
+              .catch(function () { return { dateStr: dateStr, staffId: p.id, slots: [], closed: false, failed: true }; }));
           });
         });
         Promise.all(jobs).then(function (results) {
-          if (steps[stepIndex] !== "time") return;
+          if (steps[stepIndex] !== "time" || state.staff !== asked || state.weekOffset !== askedWeek || !daysRow.isConnected) return;
+          // The booking system being down must show as that (Axel 2026-11-07), never a week of "Fullt" or "Inga lediga tider".
+          var failed = results.filter(function (r) { return r.failed; }).length;
+          var askedN = results.filter(function (r) { return !r.tooFarAhead; }).length;
+          var anySlot = results.some(function (r) { return r.slots.length > 0; });
+          if (failed > 0 && (failed === askedN || !anySlot)) {
+            body.classList.remove("is-loading");
+            if (auto) return;
+            week = null;
+            daysRow.innerHTML = "";
+            slotsBox.innerHTML = "";
+            note.hidden = false;
+            note.textContent = "";
+            note.appendChild(downNote(function () { loadWeek(); }));
+            return;
+          }
           var perDay = {};
           var whoHas = {};
           var closedCount = {};
           var offCount = {};
           var tooFar = {};
+          var todayStr = isoDate(new Date());
           results.forEach(function (r) {
             perDay[r.dateStr] = perDay[r.dateStr] || [];
             if (r.closed) closedCount[r.dateStr] = (closedCount[r.dateStr] || 0) + 1;
             if (r.timeOff) offCount[r.dateStr] = (offCount[r.dateStr] || 0) + 1;
             if (r.tooFarAhead) tooFar[r.dateStr] = true;
+            if (r.dateStr < todayStr) return; // a day that has been is never bookable
             r.slots.forEach(function (t) {
               var key = r.dateStr + "|" + t;
               if (!whoHas[key]) { whoHas[key] = []; perDay[r.dateStr].push(t); }
@@ -2205,8 +2494,10 @@
             });
           });
           var closedDays = {};
+          var open = 0;
           Object.keys(perDay).forEach(function (k) {
             perDay[k].sort();
+            open += perDay[k].length;
             // Everyone closed: "Stängt". Nobody available because someone is
             // on time off (sick, vacation): "Ej tillgänglig", never "Fullbokat".
             var closedN = closedCount[k] || 0;
@@ -2215,12 +2506,29 @@
             else if (offN > 0 && closedN + offN === people.length) closedDays[k] = "Ej tillgänglig";
             if (tooFar[k]) closedDays[k] = "Ej bokningsbar än";
           });
-          var open = renderAvailabilityGrid(grid, days, perDay, function (dateStr, time) {
-            state.slot = { dateStr: dateStr, time: time, staffId: whoHas[dateStr + "|" + time][0] };
-            next();
-          }, closedDays);
-          grid.classList.remove("is-loading");
-          if (open === 0) {
+          week = { days: days, perDay: perDay, whoHas: whoHas, closedDays: closedDays };
+          // The day already chosen stays when it is in this week; else the first day with a free time (or just
+          // the first day that hasn't been, when the week is full).
+          var inWeek = days.some(function (d) { return isoDate(d) === state.dayStr; });
+          if (!inWeek || !(perDay[state.dayStr] || []).length) {
+            var firstOpen = days.filter(function (d) { return (perDay[isoDate(d)] || []).length; })[0];
+            if (firstOpen) state.dayStr = isoDate(firstOpen);
+            else if (!inWeek) state.dayStr = isoDate(days.filter(function (d) { return isoDate(d) >= todayStr; })[0] || days[0]);
+          }
+          drawDays();
+          drawSlots();
+          body.classList.remove("is-loading");
+          note.hidden = true;
+          note.textContent = "";
+          if (failed > 0 && !auto) {
+            note.hidden = false;
+            note.textContent = "Några dagar kunde inte hämtas och kan se tomma ut. ";
+            var reload = mk("button", "chip-link-btn", "Försök igen");
+            reload.type = "button";
+            reload.addEventListener("click", function () { loadWeek(); });
+            note.appendChild(reload);
+          } else if (state.notice) { note.hidden = false; note.textContent = state.notice; }
+          else if (open === 0) {
             note.hidden = false;
             // Past the booking limit there is no next week to offer.
             if (nxt.disabled) {
@@ -2229,7 +2537,7 @@
               note.textContent = "Inga lediga tider den här veckan. ";
               var jump = mk("button", "chip-link-btn", "Visa nästa vecka");
               jump.type = "button";
-              jump.addEventListener("click", function () { state.weekOffset++; loadWeek(); });
+              jump.addEventListener("click", function () { state.weekOffset++; state.dayStr = null; loadWeek(); });
               note.appendChild(jump);
             }
           }
@@ -2239,15 +2547,122 @@
       if (state.weekPicked) loadWeek();
       else {
         state.weekPicked = true;
-        firstFreeWeek().then(function (offset) { state.weekOffset = offset; if (steps[stepIndex] === "time") loadWeek(); });
+        var askedFor = state.staff;
+        firstFreeWeek().then(function (offset) { if (steps[stepIndex] !== "time" || state.staff !== askedFor) return; state.weekOffset = offset; loadWeek(); });
       }
       clearInterval(refreshTimer);
       refreshTimer = setInterval(function () {
-        if (popup.classList.contains("is-open") && steps[stepIndex] === "time" && document.visibilityState === "visible") loadWeek();
+        if (popup.classList.contains("is-open") && steps[stepIndex] === "time" && document.visibilityState === "visible" && daysRow.isConnected) loadWeek(true);
       }, 15000);
     }
 
     // ---- step: contact details ----
+    /**
+     * Inspirationsbilder (2026-11-23, Edwin: "de ska kunna skicka in inspobild också, men det måste vara en begränsning.
+     * de ska inte kunna skicka videor"): up to PHOTO_MAX photos with the booking. The picker offers only pictures; each
+     * one is drawn again here as a JPEG of at most 1600 px (a few hundred kB instead of a phone's 3 to 10 MB, and
+     * without what the phone wrote into the file, such as where it was taken). A video, a document or a picture the
+     * browser can't open is turned away here; the server checks it all again (config/bookingPhotos.ts).
+     */
+    var PHOTO_MAX = 3, PHOTO_OUT_MAX = 1000000, photosAsked = null;
+    /** Whether this business takes photos (GET /bookings/:id/booking-options), asked once per page; no answer = no. */
+    function photosAllowed() {
+      if (!photosAsked) {
+        photosAsked = !apiBase || !companyId || !window.fetch ? Promise.resolve(false)
+          : fetch(apiBase + "/bookings/" + encodeURIComponent(companyId) + "/booking-options")
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (o) { return !!(o && o.photos === true); }, function () { return false; });
+      }
+      return photosAsked;
+    }
+    function photoFromFile(file) {
+      return new Promise(function (resolve, reject) {
+        var type = file.type || "";
+        if (/^video\//i.test(type)) return reject("Videor går inte att skicka, bara bilder.");
+        if (type && !/^image\//i.test(type)) return reject("Bara bilder går att skicka med.");
+        if (file.size > 40 * 1024 * 1024) return reject("Bilden är för stor. Välj en annan bild.");
+        var src = URL.createObjectURL(file), img = new Image();
+        img.onload = function () {
+          URL.revokeObjectURL(src);
+          var w = img.naturalWidth, h = img.naturalHeight;
+          if (!w || !h) return reject("Bilden kunde inte läsas. Välj en annan bild.");
+          // smaller and a little more compressed until it is under PHOTO_OUT_MAX (a busy 1600 px photo seldom needs it)
+          var tries = [[1600, 0.82], [1280, 0.75], [1000, 0.7]];
+          for (var i = 0; i < tries.length; i++) {
+            var k = Math.min(1, tries[i][0] / Math.max(w, h)), c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+            var ctx = c.getContext("2d");
+            ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); // a see-through PNG gets white, not black
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            var url = c.toDataURL("image/jpeg", tries[i][1]), b64 = url.slice(url.indexOf(",") + 1);
+            if (url.indexOf("data:image/jpeg") !== 0) return reject("Bilden kunde inte läsas. Välj en annan bild.");
+            if (b64.length * 0.75 <= PHOTO_OUT_MAX) return resolve({ b64: b64, url: url });
+          }
+          reject("Bilden är för stor. Välj en annan bild.");
+        };
+        img.onerror = function () { URL.revokeObjectURL(src); reject("Bilden kunde inte läsas. Välj en vanlig bild, till exempel JPG eller PNG."); };
+        img.src = src;
+      });
+    }
+    /** "+ Lägg till inspirationsbild", then the photos as small squares with a cross each, and a square to add one more. */
+    function photoPicker() {
+      var wrap = mk("div", "bf-photos");
+      var input = mk("input");
+      input.type = "file"; input.accept = "image/*"; input.multiple = true; input.hidden = true; input.tabIndex = -1;
+      input.setAttribute("aria-hidden", "true");
+      var open = mk("button", "bf-photo-open", "+ Lägg till inspirationsbild");
+      open.type = "button";
+      var label = mk("p", "bf-photo-label");
+      var row = mk("div", "bf-photo-row");
+      var hint = mk("p", "bf-photo-hint", "Högst " + PHOTO_MAX + " bilder, inga videor. Bara salongen ser dem.");
+      var perr = mk("p", "bf-photo-err");
+      perr.setAttribute("role", "alert");
+      var busy = false;
+      function pick() { if (!busy && state.photos.length < PHOTO_MAX) { perr.textContent = ""; perr.hidden = true; input.click(); } }
+      function draw() {
+        var n = state.photos.length;
+        open.hidden = n > 0 || busy;
+        row.hidden = hint.hidden = label.hidden = n === 0 && !busy;
+        label.textContent = n > 1 ? "Inspirationsbilder" : "Inspirationsbild";
+        perr.hidden = !perr.textContent;
+        row.innerHTML = "";
+        state.photos.forEach(function (p, i) {
+          var tile = mk("div", "bf-photo");
+          var im = mk("img"); im.src = p.url; im.alt = "Inspirationsbild " + (i + 1);
+          var x = mk("button", "bf-photo-x", "×");
+          x.type = "button"; x.setAttribute("aria-label", "Ta bort bild " + (i + 1));
+          x.addEventListener("click", function () { state.photos.splice(i, 1); perr.textContent = ""; draw(); (row.querySelector(".bf-photo-x") || open).focus(); });
+          tile.appendChild(im); tile.appendChild(x); row.appendChild(tile);
+        });
+        if (busy) row.appendChild(mk("div", "bf-photo is-busy", "…"));
+        else if (n > 0 && n < PHOTO_MAX) {
+          var add = mk("button", "bf-photo bf-photo-add", "+");
+          add.type = "button"; add.setAttribute("aria-label", "Lägg till en bild till");
+          add.addEventListener("click", pick);
+          row.appendChild(add);
+        }
+      }
+      open.addEventListener("click", pick);
+      input.addEventListener("change", function () {
+        var files = Array.prototype.slice.call(input.files || []);
+        input.value = "";
+        if (!files.length) return;
+        var room = PHOTO_MAX - state.photos.length;
+        perr.textContent = files.length > room ? "Högst " + PHOTO_MAX + " bilder, så bara " + (room === 1 ? "den första" : "de " + room + " första") + " togs med." : "";
+        files = files.slice(0, Math.max(0, room));
+        busy = true; draw();
+        var mine = state;
+        files.reduce(function (p, f) {
+          return p.then(function () {
+            return photoFromFile(f).then(function (photo) { if (state === mine && state.photos.length < PHOTO_MAX) state.photos.push(photo); },
+              function (msg) { perr.textContent = typeof msg === "string" ? msg : "Bilden kunde inte läsas. Välj en annan bild."; });
+          });
+        }, Promise.resolve()).then(function () { busy = false; if (state === mine) draw(); });
+      });
+      wrap.appendChild(input); wrap.appendChild(open); wrap.appendChild(label); wrap.appendChild(row); wrap.appendChild(hint); wrap.appendChild(perr);
+      draw();
+      return wrap;
+    }
     function field(label, input) {
       var f = mk("div", "bd-field");
       var l = mk("label", null, label);
@@ -2259,6 +2674,8 @@
     }
     function renderDetailsStep() {
       title.textContent = "Dina uppgifter";
+      // 2026-11-14: one name field instead of two, the phone's own autofill on every field, the message behind a
+      // link, and the summary only here (the line under the heading is hidden on this step, see goTo).
       var staffLabel = state.slot && state.slot.staffId ? staffName(state.slot.staffId) : "";
       var card = mk("dl", "bf-recap");
       [
@@ -2276,17 +2693,31 @@
       });
       body.appendChild(card);
 
-      var first = mk("input"); first.type = "text"; first.autocomplete = "given-name";
-      var last = mk("input"); last.type = "text"; last.autocomplete = "family-name";
-      var tel = mk("input"); tel.type = "tel";
-      var mail = mk("input"); mail.type = "email"; mail.autocomplete = "email"; mail.placeholder = "namn@exempel.se";
+      var first = mk("input"); first.type = "text"; first.autocomplete = "name"; first.name = "name"; first.placeholder = "För- och efternamn"; first.setAttribute("autocapitalize", "words");
+      var tel = mk("input"); tel.type = "tel"; tel.name = "tel";
+      var mail = mk("input"); mail.type = "email"; mail.name = "email"; mail.autocomplete = "email"; mail.placeholder = "namn@exempel.se"; mail.setAttribute("inputmode", "email"); mail.setAttribute("autocapitalize", "off");
       var msg = mk("textarea"); msg.rows = 2; msg.maxLength = 300; msg.placeholder = state.profile.message || "T.ex. önskemål eller allergier";
-      var form = mk("div", "bf-form");
-      form.appendChild(field("Förnamn", first));
-      form.appendChild(field("Efternamn", last));
-      form.appendChild(field("E-post", mail));
+      var form = mk("form", "bf-form");
+      form.setAttribute("novalidate", "");
+      form.setAttribute("autocomplete", "on");
+      form.addEventListener("submit", function (e) { e.preventDefault(); nextBtn.click(); });
+      form.appendChild(field("Namn", first));
       form.appendChild(field("Telefonnummer", tel));
-      form.appendChild(field("Meddelande (valfritt)", msg));
+      form.appendChild(field("E-post", mail));
+      var msgField = field("Meddelande (valfritt)", msg);
+      var msgOpen = mk("button", "bf-msg-open", "+ Lägg till ett meddelande till salongen");
+      msgOpen.type = "button";
+      msgOpen.addEventListener("click", function () { msgField.hidden = false; msgOpen.hidden = true; msg.focus(); });
+      msgField.hidden = !(state.contact && state.contact.msg);
+      msgOpen.hidden = !msgField.hidden;
+      form.appendChild(msgOpen);
+      form.appendChild(msgField);
+      // Inspirationsbilder only where the server says so: hairdressers and salons (2026-11-23)
+      var photoSlot = mk("div", "bf-photo-slot");
+      form.appendChild(photoSlot);
+      photosAllowed().then(function (ok) { if (ok && photoSlot.isConnected && !photoSlot.firstChild) photoSlot.appendChild(photoPicker()); });
+      // Enter in a field books, like the button (a hidden submit button makes the phone's keyboard offer "Klar/Gå")
+      var hiddenSubmit = mk("button"); hiddenSubmit.type = "submit"; hiddenSubmit.hidden = true; form.appendChild(hiddenSubmit);
       var err = mk("p", "bd-error");
       err.setAttribute("role", "alert");
       err.hidden = true;
@@ -2303,22 +2734,21 @@
         body.appendChild(privacy);
       }
       var phone = wirePhoneInput(tel);
-      [first, last, mail, tel].forEach(function (i) { i.addEventListener("input", function () { if (i.hasAttribute("aria-invalid")) showErr(""); }); });
-      if (state.contact) { first.value = state.contact.first; last.value = state.contact.last; mail.value = state.contact.email || ""; msg.value = state.contact.msg; }
+      [first, mail, tel].forEach(function (i) { i.addEventListener("input", function () { if (i.hasAttribute("aria-invalid")) showErr(""); }); });
+      if (state.contact) { first.value = state.contact.name; mail.value = state.contact.email || ""; msg.value = state.contact.msg; if (state.contact.tel) { tel.value = state.contact.tel; tel.dispatchEvent(new Event("input")); } }
 
       function showErr(text, input) {
-        [first, last, mail, tel].forEach(function (i) { i.removeAttribute("aria-invalid"); });
+        [first, mail, tel].forEach(function (i) { i.removeAttribute("aria-invalid"); });
         err.textContent = text || "";
         err.hidden = !text;
         if (input) { input.setAttribute("aria-invalid", "true"); input.focus(); }
       }
-      setFooter("Bekräfta bokning", true, function () {
-        if (!/\p{L}/u.test(first.value)) return showErr("Fyll i ditt förnamn.", first);
-        if (!/\p{L}/u.test(last.value)) return showErr("Fyll i ditt efternamn.", last);
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail.value.trim())) return showErr("Fyll i din e-post, så skickar vi en bekräftelse.", mail);
+      setFooter(looksLive ? "Bekräfta bokning" : DEMO_CONFIRM_LABEL, true, function () {
+        if (!/\p{L}{2,}/u.test(first.value)) return showErr("Fyll i ditt namn.", first);
         if (!isValidPhone(phone.value())) return showErr("Fyll i ett giltigt telefonnummer, t.ex. 70 123 45 67.", tel);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail.value.trim())) return showErr("Fyll i din e-post, så skickar vi en bekräftelse.", mail);
         showErr("");
-        state.contact = { first: first.value.trim(), last: last.value.trim(), email: mail.value.trim(), msg: msg.value.trim() };
+        state.contact = { name: first.value.replace(/\s+/g, " ").trim(), tel: tel.value, email: mail.value.trim(), msg: msg.value.trim() };
         // One "Label: answer" per line, hair length + thickness together on
         // the first; the free-text message always last (it may span lines).
         var noteParts = [];
@@ -2339,7 +2769,7 @@
           }, 500);
           return;
         }
-        fetch(apiBase + "/bookings/" + companyId, {
+        apiFetch(apiBase + "/bookings/" + companyId, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -2348,22 +2778,23 @@
             staffId: state.slot.staffId || undefined,
             serviceLabel: state.service.name,
             durationMinutes: state.service.durationMinutes,
-            customerName: state.contact.first + " " + state.contact.last,
+            customerName: state.contact.name,
             customerPhone: phone.value(),
             customerEmail: state.contact.email,
             customerNote: noteParts.join("\n") || undefined,
+            photos: state.photos.length ? state.photos.map(function (p) { return p.b64; }) : undefined,
           }),
-        })
+        }, BOOKING_TIMEOUT_MS)
           .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, status: r.status, body: b }; }); })
           .then(function (res) {
             if (res.ok) { state.confirmationEmailSent = !!(res.body && res.body.confirmationEmailSent); return next(); }
             nextBtn.disabled = false;
             nextBtn.textContent = "Bekräfta bokning";
+            if (res.status >= 500) { showErr(bookingUnconfirmedText()); return; }
             if (res.status === 409) {
               state.slot = null;
+              state.notice = "Tiden hann bokas av någon annan. Välj en ny tid.";
               goTo(steps.indexOf("time"));
-              var taken = body.querySelector(".booking-cal-next-available");
-              if (taken) { taken.hidden = false; taken.textContent = "Tiden hann bokas av någon annan. Välj en ny tid."; }
               return;
             }
             showErr(res.body.error || "Kunde inte boka den tiden.");
@@ -2371,14 +2802,40 @@
           .catch(function () {
             nextBtn.disabled = false;
             nextBtn.textContent = "Bekräfta bokning";
-            showErr("Kunde inte nå bokningssystemet just nu.");
+            showErr(bookingUnconfirmedText());
           });
       });
-      first.focus();
+      // a computer starts in the name field; on a phone the keyboard would cover the summary before it is read
+      if (!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches)) first.focus();
     }
 
     // ---- step: done ----
+    /** A calendar entry for the booked visit as a data: link (.ics, local time, no time zone needed). */
+    function calendarFile(serviceName, dateStr, time, minutes, staff) {
+      try {
+        var start = new Date(dateStr + "T" + time + ":00"), end = new Date(start.getTime() + (minutes || 30) * 60000);
+        var stamp = function (d) { return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + "T" + pad2(d.getHours()) + pad2(d.getMinutes()) + "00"; };
+        var esc = function (t) { return String(t || "").replace(/\\/g, "\\\\").replace(/[,;]/g, "\\$&").replace(/\s+/g, " ").trim(); };
+        var siteName = (document.querySelector('meta[property="og:site_name"]') || {}).content || document.title.split(/\s[|–-]\s/)[0] || "";
+        var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Skyltfonstret//Bokning//SV", "BEGIN:VEVENT",
+          "UID:" + stamp(start) + "-" + Math.random().toString(36).slice(2) + "@bokning",
+          "DTSTAMP:" + stamp(new Date()), "DTSTART:" + stamp(start), "DTEND:" + stamp(end),
+          "SUMMARY:" + esc(serviceName + (siteName ? " hos " + siteName : "")),
+          staff ? "DESCRIPTION:" + esc("Hos " + staff) : "", "URL:" + location.origin + location.pathname, "END:VEVENT", "END:VCALENDAR"].filter(Boolean);
+        return "data:text/calendar;charset=utf-8," + encodeURIComponent(lines.join("\r\n"));
+      } catch (e) { return ""; }
+    }
     function renderDoneStep() {
+      if (!looksLive) {
+        title.textContent = "Exempel";
+        var example = mk("div", "bf-done");
+        example.appendChild(mk("p", "bf-done-title", "Ingen tid har bokats"));
+        example.appendChild(mk("p", "bf-done-line", "Det här var ett exempel på hur bokningen fungerar."));
+        example.appendChild(mk("p", "bf-done-fine", demoContactLine()));
+        body.appendChild(example);
+        setFooter("Stäng", true, close);
+        return;
+      }
       title.textContent = "Klart!";
       var done = mk("div", "bf-done");
       var check = mk("div", "bf-done-check", "✓");
@@ -2389,6 +2846,14 @@
       if (who) done.appendChild(mk("p", "bf-done-line", "Hos " + who));
       if (state.confirmationEmailSent && state.contact && state.contact.email) {
         done.appendChild(mk("p", "bf-done-fine", "Vi har skickat en bekräftelse till " + state.contact.email + ". Där kan du också avboka."));
+      }
+      // The visit into the visitor's own calendar (2026-11-14): a small .ics file made here, nothing is sent anywhere.
+      var ics = calendarFile(state.service.name, state.slot.dateStr, state.slot.time, state.service.durationMinutes, who);
+      if (ics) {
+        var cal = mk("a", "bf-done-cal", "Lägg till i kalendern");
+        cal.href = ics;
+        cal.setAttribute("download", "bokning.ics");
+        done.appendChild(cal);
       }
       done.appendChild(mk("p", "bf-done-fine", "Vi ser fram emot ditt besök."));
       body.appendChild(done);
@@ -2402,16 +2867,42 @@
     // a note. Fewer steps, like Voady. The optional message to the stylist
     // stays in the details step (its hint still comes from the profile).
     function stepsFor(profile, withVariant) {
-      return (withVariant ? ["variant"] : []).concat(["staff", "time", "details", "done"]);
+      return (withVariant ? ["variant"] : []).concat(["time", "details", "done"]);
+    }
+    // No online booking any more: the popup only says how to book, with the number to tap.
+    function openPhoneOnly() {
+      state = null;
+      steps = ["done"];
+      stepIndex = 0;
+      popup.classList.add("is-open");
+      backBtn.style.visibility = "hidden";
+      progressFill.style.width = "100%";
+      summary.hidden = true;
+      modal.setAttribute("data-step", "done");
+      title.textContent = "Boka tid";
+      setFooter(null);
+      body.innerHTML = "";
+      var box = mk("div", "bf-down bf-phone-only");
+      box.appendChild(mk("p", null, phoneOnlyText()));
+      var tel = document.querySelector('a[href^="tel:"]');
+      if (tel && salonPhone()) {
+        var call = mk("a", "chip-link-btn", "Ring " + salonPhone());
+        call.href = tel.getAttribute("href");
+        box.appendChild(call);
+      }
+      body.appendChild(box);
+      try { title.focus({ preventScroll: true }); } catch (e) {}
     }
     function open(service) {
+      if (bookingByPhoneOnly) { openPhoneOnly(); return; }
+      photosAllowed(); // asked now, answered before Dina uppgifter
       // A broad service group (wireServiceGroups): pick the exact variant first.
       if (service.variants) service = Object.assign({}, service, { variants: service.variants.map(withCatalogDuration) });
       service = withCatalogDuration(service);
       var group = service.variants && service.variants.length > 1 ? service : null;
       var first = group ? group.variants[0] : service;
       var profile = useHairStep ? profileFor(first.name) : { questions: [] };
-      state = { group: group, service: group ? { name: group.name, durationMinutes: null, priceLabel: group.priceLabel || "" } : service, variantPicked: !group, profile: profile, answers: {}, staff: null, slot: null, weekOffset: 0, weekPicked: false, contact: null };
+      state = { group: group, service: group ? { name: group.name, durationMinutes: null, priceLabel: group.priceLabel || "" } : service, variantPicked: !group, profile: profile, answers: {}, staff: null, slot: null, dayStr: null, notice: "", weekOffset: 0, weekPicked: false, contact: state && state.contact ? state.contact : null, photos: [] };
       steps = stepsFor(profile, !!group);
       popup.classList.add("is-open");
       var opened = state;
@@ -2464,6 +2955,7 @@
   }
 
   var WEEKDAY_SHORT = ["Sön", "Mån", "Tis", "Ons", "Tors", "Fre", "Lör"];
+  var WEEKDAY_LONG = ["Söndag", "Måndag", "Tisdag", "Onsdag", "Torsdag", "Fredag", "Lördag"];
 
   // Hero intro (2026-10-01): builds the standard name-driven hero animation
   // from ONE bare tag — `<h1 class="hero-intro" data-effect="lockup"
@@ -2717,6 +3209,55 @@
       else if (window.fetch) fetch(url, { method: "POST", mode: "no-cors", keepalive: true });
     } catch (e) {}
   }
+  /**
+   * Has the salon seen its demo? (2026-12-02, backend config/demoViews.ts). The demo link in the sales mail
+   * carries ?d=<token>. Opened with it, the page pings POST /bookings/:id/demo-view at once and every 20 s while
+   * it is in view, with how far down it has been and whether the booking was opened, so AIOS can show "sett
+   * sidan" and "inne just nu". The token is taken out of the address bar (a shared or bookmarked address isn't
+   * counted as them) and kept for this tab only, so a reload continues the same visit. Nothing is stored on the
+   * visitor's device beyond that tab, no cookie. Not inside a frame, not in automated browsers.
+   */
+  function wireDemoView() {
+    try {
+      var src = siteDataSource();
+      if (!src || window.parent !== window || navigator.webdriver) return;
+      var token = null, visit = null;
+      var m = /[?&]d=([A-Za-z0-9_-]{8,32})(?:&|$)/.exec(location.search);
+      try { var saved = JSON.parse(sessionStorage.getItem("aiosDemoView") || "null"); if (saved && saved.t && saved.v) { token = saved.t; visit = saved.v; } } catch (e) {}
+      if (m && m[1] !== token) {
+        token = m[1];
+        visit = (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)).replace(/[^a-z0-9]/g, "");
+      }
+      if (!token) return;
+      try { sessionStorage.setItem("aiosDemoView", JSON.stringify({ t: token, v: visit })); } catch (e) {}
+      if (m && window.history && history.replaceState) {
+        var rest = location.search.replace(/([?&])d=[^&]*(&|$)/, function (_, a, b) { return b ? a : ""; }).replace(/[?&]$/, "");
+        history.replaceState(history.state, "", location.pathname + rest + location.hash);
+      }
+      var url = src.apiBase.replace(/\/$/, "") + "/bookings/" + encodeURIComponent(src.companyId) + "/demo-view";
+      var maxScroll = 0, booking = false;
+      function measure() {
+        var doc = document.documentElement;
+        var h = Math.max(doc.scrollHeight - window.innerHeight, 1);
+        maxScroll = Math.max(maxScroll, Math.min(100, Math.round(((window.scrollY || doc.scrollTop || 0) / h) * 100)));
+        if (!booking && document.querySelector("#bookingWidget.is-open, .booking-widget-backdrop.is-open, [id^='bd'].is-open")) booking = true;
+      }
+      function ping() {
+        measure();
+        var body = JSON.stringify({ t: token, v: visit, s: maxScroll, b: booking });
+        try {
+          if (navigator.sendBeacon && navigator.sendBeacon(url, body)) return;
+        } catch (e) {}
+        if (window.fetch) fetch(url, { method: "POST", mode: "no-cors", keepalive: true, body: body }).catch(function () {});
+      }
+      window.addEventListener("scroll", measure, { passive: true });
+      document.addEventListener("click", function () { setTimeout(measure, 300); }, true);
+      ping();
+      setInterval(function () { if (document.visibilityState === "visible") ping(); }, 20000);
+      document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") ping(); });
+      window.addEventListener("pagehide", ping);
+    } catch (e) {}
+  }
   var DAY_ROWS = [["1", "Måndag"], ["2", "Tisdag"], ["3", "Onsdag"], ["4", "Torsdag"], ["5", "Fredag"], ["6", "Lördag"], ["0", "Söndag"]];
   function syncHoursDom(weekly) {
     Array.prototype.forEach.call(document.querySelectorAll(".hours-list"), function (list) {
@@ -2787,7 +3328,80 @@
     Array.prototype.forEach.call(root.querySelectorAll(".pm-menu, .pm-list"), function (el) { el.parentNode.removeChild(el); });
     root.classList.remove("pm-enhanced", "pm-tabs", "pm-tint", "pm-plain", "pm-open", "pm-columns", "pm-stack");
   }
-  function syncPricesDom(services) {
+  /** The order set in Bokningar > Tjänster (2026-11-04), same rule as reorderNodes() in siteDataSync.ts: every level is
+   *  sorted by the first catalog service it holds, headings and notes stay where they are. */
+  function orderPricesDom(container, rankOf) {
+    var kids = Array.prototype.filter.call(container.children, function (el) { return rankOf(el) !== null; });
+    var sorted = kids.map(function (el, i) { return { el: el, r: rankOf(el), i: i }; }).sort(function (a, b) { return a.r - b.r || a.i - b.i; });
+    if (sorted.some(function (x, i) { return x.el !== kids[i]; })) {
+      var marks = kids.map(function (el) { var m = document.createComment(""); container.insertBefore(m, el); return m; });
+      kids.forEach(function (el) { container.removeChild(el); });
+      marks.forEach(function (m, i) { container.replaceChild(sorted[i].el, m); });
+    }
+    Array.prototype.forEach.call(container.children, function (el) { if (el.querySelectorAll(".price-item").length > 1) orderPricesDom(el, rankOf); });
+  }
+  /**
+   * The price list built from Bokningar > Tjänster (2026-11-07, Edwin: salons make their own undergrupper, like
+   * Balayage's Färg > Balayage > the balayage services). Same rule as regroupPriceList() in siteDataSync.ts: every
+   * category holds exactly its services in the catalog's order, each undergrupp as one .service-group (name, short
+   * line, its services) where its first service is, every other service a choice of its own; headings and notes stay.
+   */
+  function isChoice(el) { return el.classList.contains("service-group") || el.classList.contains("price-item"); }
+  function regroupPricesDom(root, services, groups) {
+    var byId = {};
+    groups.forEach(function (g) { byId[g.id] = g; });
+    var existing = Array.prototype.filter.call(root.children, function (el) { return el.classList.contains("menu-group"); });
+    var cats = [], byCat = {};
+    services.forEach(function (s) {
+      // a service in a group is listed in the group's own category, wherever the service itself belongs
+      var home = s.group_id && byId[s.group_id] ? String(byId[s.group_id].category || "").trim() : "";
+      var cat = home || String(s.category || "").trim() || (existing.length === 1 ? groupLabel(existing[0]) : "Övrigt");
+      var k = cat.toLowerCase();
+      if (!byCat[k]) { byCat[k] = []; cats.push(cat); }
+      byCat[k].push(s);
+    });
+    var anchor = document.createComment("");
+    root.insertBefore(anchor, existing[0] || null);
+    existing.forEach(function (g) { root.removeChild(g); });
+    cats.forEach(function (cat) {
+      var el = existing.filter(function (g) { return groupLabel(g).toLowerCase() === cat.toLowerCase(); })[0];
+      if (!el) {
+        el = document.createElement("div");
+        el.className = "menu-group";
+        var h = document.createElement("h3");
+        h.textContent = cat;
+        el.appendChild(h);
+      }
+      var kids = Array.prototype.slice.call(el.children);
+      var mark = document.createComment("");
+      el.insertBefore(mark, kids.filter(isChoice)[0] || null);
+      kids.forEach(function (k) { if (isChoice(k)) el.removeChild(k); });
+      var open = {};
+      byCat[cat.toLowerCase()].forEach(function (s) {
+        var g = s.group_id ? byId[s.group_id] : null;
+        if (g && open[g.id]) { open[g.id].appendChild(priceItemEl(s)); return; }
+        var sg = document.createElement("div");
+        sg.className = "service-group";
+        var nm = document.createElement("span");
+        nm.className = "service-group-name";
+        nm.textContent = g ? g.name : s.name;
+        sg.appendChild(nm);
+        if (g && g.description) {
+          var d = document.createElement("span");
+          d.className = "service-group-desc";
+          d.textContent = g.description;
+          sg.appendChild(d);
+        }
+        sg.appendChild(priceItemEl(s));
+        el.insertBefore(sg, mark);
+        if (g) open[g.id] = sg;
+      });
+      el.removeChild(mark);
+      root.insertBefore(el, anchor);
+    });
+    root.removeChild(anchor);
+  }
+  function syncPricesDom(services, ordered, serviceGroups) {
     var root = document.querySelector(".menu-groups");
     if (!root) return;
     unwirePrices(root);
@@ -2834,12 +3448,25 @@
       sg.appendChild(priceItemEl(s));
       target.appendChild(sg);
     });
+    if (serviceGroups) {
+      regroupPricesDom(root, services, serviceGroups);
+      groups = Array.prototype.filter.call(root.children, function (el) { return el.classList.contains("menu-group"); });
+    }
     groups.forEach(function (g) {
       var badge = g.querySelector(".menu-group-count");
       if (badge) badge.textContent = String(g.querySelectorAll(".price-item").length);
     });
     var note = root.previousElementSibling;
     if (note && note.classList.contains("price-example-note")) note.parentNode.removeChild(note);
+    if (ordered && !serviceGroups) {
+      var at = {};
+      services.forEach(function (s, i) { var k = normService(s.name); if (!(k in at)) at[k] = i; });
+      orderPricesDom(root, function (el) {
+        var best = null, names = el.classList.contains("price-item-name") ? [el] : el.querySelectorAll(".price-item-name");
+        Array.prototype.forEach.call(names, function (n) { var i = at[normService(n.textContent)]; if (i !== undefined && (best === null || i < best)) best = i; });
+        return best;
+      });
+    }
   }
   function syncTeamDom(team) {
     var block = document.querySelector(".team-block");
@@ -2865,7 +3492,8 @@
   }
   function applySiteData(data) {
     try { if (data.hours) syncHoursDom(data.hours); } catch (e) {}
-    try { if (data.services && data.services.length) syncPricesDom(data.services); } catch (e) {}
+    try { if (data.specialDays) syncSpecialDom(data.specialDays); } catch (e) {}
+    try { if (data.services && data.services.length) syncPricesDom(data.services, !!data.servicesOrdered, data.groups || null); } catch (e) {}
     try { if (data.team) syncTeamDom(data.team); } catch (e) {}
   }
 
@@ -2879,15 +3507,29 @@
     });
   }
 
+  /**
+   * A part the salon hid (Ändringar > Delar av sidan, config/pageSections.ts): site-kit.css hides the part, this hides
+   * the menu's links to it (and a list item holding only that link), so the menu never points at nothing.
+   */
+  function wireHiddenSections() {
+    Array.prototype.forEach.call(document.querySelectorAll('a[href^="#"]'), function (a) {
+      var id = a.getAttribute("href").slice(1);
+      var to = id && document.getElementById(id);
+      if (!to || !to.closest("[data-sk-hidden]")) return;
+      var li = a.parentNode && a.parentNode.tagName === "LI" && a.parentNode.children.length === 1 ? a.parentNode : null;
+      (li || a).style.display = "none";
+    });
+  }
+
   function init() {
     wireClosure();
+    wireHiddenSections();
     renderStars();
     wireServiceGroups();
     wirePriceMenu();
     wireHoursList();
     wireFaqMenu();
     wireReviewsBlock();
-    wireFaqMenu();
     wireCountUp();
     wireReveal();
     wireHeroIntro();
@@ -2897,11 +3539,13 @@
     wireMonoBadge();
     wireHeaderScrollState();
     countVisit();
+    wireDemoView();
 
     // Prices, hours, team and everything booking reads from them are wired
     // after today's values from Bokningar are in (loadSiteData above).
     loadSiteData(function (data) {
       if (data) applySiteData(data);
+      if (data && data.phoneOnly) bookingByPhoneOnly = true;
       wireServiceGroups();
       wirePriceMenu();
       wireHoursList();
