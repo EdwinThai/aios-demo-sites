@@ -3,116 +3,139 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ellesse – frisör i Ulricehamn</title>
-<meta name="description" content="Frisör på Storgatan 15 i Ulricehamn. Klippning och färgning, även för lockigt hår. Öppet måndag, tisdag, torsdag och fredag.">
+<title>ellesse · Frisör på Storgatan i Ulricehamn</title>
+<meta name="description" content="ellesse är en frisör på Storgatan 15, Rådmansgränd, i Ulricehamn. Klippning, slingor, färg, bryn och uppsättning. Boka din tid direkt.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="stylesheet" href="site-kit.css">
 <link rel="stylesheet" href="styles.css">
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "HairSalon",
-  "address": {
-    "@type": "PostalAddress",
-    "streetAddress": "Storgatan 15, Rådmansgränd",
-    "postalCode": "523 30",
-    "addressLocality": "Ulricehamn",
-    "addressCountry": "SE"
-  },
-  "telephone": "0321-123 77",
-  "url": "https://m.facebook.com/100054414103600/",
-  "openingHours": ["Mo-Tu 09:00-18:00", "Th 09:00-18:00", "Fr 09:00-16:00"],
-  "aggregateRating": {
-    "@type": "AggregateRating",
-    "ratingValue": "3.8",
-    "reviewCount": "10",
-    "bestRating": "5"
-  }
-}
-</script>
 </head>
 <body class="sk-selma">
+<canvas id="rum" aria-hidden="true"></canvas>
 <a href="#main" class="skip-link">Hoppa till innehåll</a>
-
 <section class="hero">
   <div class="hero-frame">
     <header class="site-header">
-      <a class="site-logo" href="index.html"><!--FIELD:company_name-->ellesse<!--/FIELD:company_name--></a>
-      <nav class="site-nav"><a href="#tjanster">Behandlingar</a> <a href="#oppettider">Öppettider</a> <a href="#hitta">Hitta hit</a> <a href="#tjanster">Boka</a></nav>
+      <!--FIELD:company_name--><a class="site-logo" href="index.html">ellesse</a><!--/FIELD:company_name-->
+      <nav class="site-nav"><a href="#tjanster">Priser</a> <a href="#omdomen">Omdömen</a> <a href="#oppettider">Hitta hit</a></nav>
     </header>
     <div class="hero-text">
-      <h1 class="hero-intro" data-effect="horizon" data-above="Hårsalong · Ulricehamn" data-below="Storgatan 15 · Ulricehamn">ellesse</h1>
-      <a class="btn btn-primary" href="#tjanster">Boka tid</a>
+      <h1 class="hero-intro" data-effect="lockup" data-above="Hårsalong · Ulricehamn" data-below="Storgatan 15 · Ulricehamn">ellesse</h1>
+      <p class="marke"><img src="logo.png" alt="ellesse" width="720" height="720"></p><p class="hero-rad">Din frisör på Storgatan i Ulricehamn</p><a class="btn btn-primary" href="#tjanster">Boka tid</a>
     </div>
   </div>
 </section>
-
 <main id="main">
   <section class="section reveal" id="tjanster">
-    <h2>Behandlingar</h2>
-    <p class="section-lead">Klippning och färgning i centrala Ulricehamn.</p>
-    <!--FIELD:services--><!--FIELD:prices-->
-    <p class="price-example-note"><span class="example-badge">Exempel</span> Salongens egna tjänster, tider och priser läggs in innan sidan går live.</p>
-<div class="menu-groups" data-price-layout="tabs">
-<div class="menu-group"><h3>Klippning</h3>
-<div class="service-group"><span class="service-group-name">Dam</span>
-<div class="price-item"><div class="price-item-info"><span class="price-item-name">Damklippning kort hår</span><span class="price-item-duration">45 min</span></div><div class="price-item-price"><span class="price-item-from">Från</span><span class="price-item-amount">550 kr</span></div><button class="price-item-book-btn" type="button" data-service-name="Damklippning kort hår" data-duration-minutes="45">Boka</button></div>
-<div class="price-item"><div class="price-item-info"><span class="price-item-name">Damklippning långt hår</span><span class="price-item-duration">60 min</span></div><div class="price-item-price"><span class="price-item-from">Från</span><span class="price-item-amount">650 kr</span></div><button class="price-item-book-btn" type="button" data-service-name="Damklippning långt hår" data-duration-minutes="60">Boka</button></div>
+    <div class="sida">
+      <div class="sida-head">
+        <h2>Priser</h2>
+        <p class="ingress">Välj det du vill göra och boka en tid.</p>
+      </div>
+      <!--FIELD:services--><!--FIELD:prices-->
+      <div class="menu-groups" data-price-layout="list">
+<div class="menu-group">
+<h3>Klippning</h3>
+<div class="service-group"><span class="service-group-name">Klippning</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Klippning barn 0-10</span><span class="price-item-duration">30 min</span></div><div class="price-item-price"><span class="price-item-amount">300</span></div><button class="price-item-book-btn" type="button" data-service-name="Klippning barn 0-10" data-duration-minutes="30">Boka</button></div>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Klippning liten</span><span class="price-item-duration">30 min</span></div><div class="price-item-price"><span class="price-item-amount">420</span></div><button class="price-item-book-btn" type="button" data-service-name="Klippning liten" data-duration-minutes="30">Boka</button></div>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Klippning mellan</span><span class="price-item-duration">30 min</span></div><div class="price-item-price"><span class="price-item-amount">540</span></div><button class="price-item-book-btn" type="button" data-service-name="Klippning mellan" data-duration-minutes="30">Boka</button></div>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Klippning stor</span><span class="price-item-duration">60 min</span></div><div class="price-item-price"><span class="price-item-amount">640</span></div><button class="price-item-book-btn" type="button" data-service-name="Klippning stor" data-duration-minutes="60">Boka</button></div>
 </div>
-<div class="service-group"><span class="service-group-name">Herr</span>
-<div class="price-item"><div class="price-item-info"><span class="price-item-name">Herrklippning</span><span class="price-item-duration">30 min</span></div><div class="price-item-price"><span class="price-item-amount">450 kr</span></div><button class="price-item-book-btn" type="button" data-service-name="Herrklippning" data-duration-minutes="30">Boka</button></div>
-<div class="price-item"><div class="price-item-info"><span class="price-item-name">Herrklippning med skägg</span><span class="price-item-duration">45 min</span></div><div class="price-item-price"><span class="price-item-amount">600 kr</span></div><button class="price-item-book-btn" type="button" data-service-name="Herrklippning med skägg" data-duration-minutes="45">Boka</button></div>
+<div class="service-group"><span class="service-group-name">Lugg</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Lugg</span><span class="price-item-duration">15 min</span></div><div class="price-item-price"><span class="price-item-amount">120</span></div><button class="price-item-book-btn" type="button" data-service-name="Lugg" data-duration-minutes="15">Boka</button></div>
 </div>
-<div class="service-group"><span class="service-group-name">Barn</span>
-<div class="price-item"><div class="price-item-info"><span class="price-item-name">Barnklippning upp till 12 år</span><span class="price-item-duration">30 min</span></div><div class="price-item-price"><span class="price-item-amount">350 kr</span></div><button class="price-item-book-btn" type="button" data-service-name="Barnklippning upp till 12 år" data-duration-minutes="30">Boka</button></div>
+<div class="service-group"><span class="service-group-name">Tvätt styling</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Tvätt styling</span><span class="price-item-duration">30 min</span></div><div class="price-item-price"><span class="price-item-amount">390</span></div><button class="price-item-book-btn" type="button" data-service-name="Tvätt styling" data-duration-minutes="30">Boka</button></div>
+</div>
+<div class="service-group"><span class="service-group-name">Öronputs</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Öronputs</span><span class="price-item-duration">10 min</span></div><div class="price-item-price"><span class="price-item-amount">40</span></div><button class="price-item-book-btn" type="button" data-service-name="Öronputs" data-duration-minutes="10">Boka</button></div>
 </div>
 </div>
-<div class="menu-group"><h3>Färg &amp; slingor</h3>
-<div class="service-group"><span class="service-group-name">Färg</span>
-<div class="price-item"><div class="price-item-info"><span class="price-item-name">Utväxtfärg</span><span class="price-item-duration">90 min</span></div><div class="price-item-price"><span class="price-item-from">Från</span><span class="price-item-amount">1 100 kr</span></div><button class="price-item-book-btn" type="button" data-service-name="Utväxtfärg" data-duration-minutes="90">Boka</button></div>
-<div class="price-item"><div class="price-item-info"><span class="price-item-name">Helfärg inkl. klippning</span><span class="price-item-duration">150 min</span></div><div class="price-item-price"><span class="price-item-from">Från</span><span class="price-item-amount">1 800 kr</span></div><button class="price-item-book-btn" type="button" data-service-name="Helfärg inkl. klippning" data-duration-minutes="150">Boka</button></div>
+<div class="menu-group">
+<h3>Slingor</h3>
+<div class="service-group"><span class="service-group-name">Sling klipp</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Sling klipp</span><span class="price-item-duration">120 min</span></div><div class="price-item-price"><span class="price-item-amount">1490</span></div><button class="price-item-book-btn" type="button" data-service-name="Sling klipp" data-duration-minutes="120">Boka</button></div>
+</div>
+<div class="service-group"><span class="service-group-name">Sling nyansering klipp</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Sling nyansering klipp</span><span class="price-item-duration">150 min</span></div><div class="price-item-price"><span class="price-item-amount">1690</span></div><button class="price-item-book-btn" type="button" data-service-name="Sling nyansering klipp" data-duration-minutes="150">Boka</button></div>
 </div>
 <div class="service-group"><span class="service-group-name">Slingor</span>
-<div class="price-item"><div class="price-item-info"><span class="price-item-name">Folieslingor</span><span class="price-item-duration">150 min</span></div><div class="price-item-price"><span class="price-item-from">Från</span><span class="price-item-amount">1 700 kr</span></div><button class="price-item-book-btn" type="button" data-service-name="Folieslingor" data-duration-minutes="150">Boka</button></div>
-<div class="price-item"><div class="price-item-info"><span class="price-item-name">Balayage</span><span class="price-item-duration">180 min</span></div><div class="price-item-price"><span class="price-item-from">Från</span><span class="price-item-amount">2 200 kr</span></div><button class="price-item-book-btn" type="button" data-service-name="Balayage" data-duration-minutes="180">Boka</button></div>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Slingor</span><span class="price-item-duration">105 min</span></div><div class="price-item-price"><span class="price-item-amount">1290</span></div><button class="price-item-book-btn" type="button" data-service-name="Slingor" data-duration-minutes="105">Boka</button></div>
 </div>
-<div class="service-group"><span class="service-group-name">Toning</span>
-<div class="price-item"><div class="price-item-info"><span class="price-item-name">Toning</span><span class="price-item-duration">60 min</span></div><div class="price-item-price"><span class="price-item-from">Från</span><span class="price-item-amount">800 kr</span></div><button class="price-item-book-btn" type="button" data-service-name="Toning" data-duration-minutes="60">Boka</button></div>
-</div>
-</div>
-<div class="menu-group"><h3>Styling</h3>
-<div class="service-group"><span class="service-group-name">Styling</span>
-<div class="price-item"><div class="price-item-info"><span class="price-item-name">Tvätt &amp; föning</span><span class="price-item-duration">30 min</span></div><div class="price-item-price"><span class="price-item-amount">400 kr</span></div><button class="price-item-book-btn" type="button" data-service-name="Tvätt &amp; föning" data-duration-minutes="30">Boka</button></div>
-</div>
-<div class="service-group"><span class="service-group-name">Uppsättning</span>
-<div class="price-item"><div class="price-item-info"><span class="price-item-name">Uppsättning</span><span class="price-item-duration">60 min</span></div><div class="price-item-price"><span class="price-item-from">Från</span><span class="price-item-amount">800 kr</span></div><button class="price-item-book-btn" type="button" data-service-name="Uppsättning" data-duration-minutes="60">Boka</button></div>
+<div class="service-group"><span class="service-group-name">Balayage &amp; klipp</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Balayage &amp; klipp</span><span class="price-item-duration">180 min</span></div><div class="price-item-price"><span class="price-item-amount">2200</span></div><button class="price-item-book-btn" type="button" data-service-name="Balayage &amp; klipp" data-duration-minutes="180">Boka</button></div>
 </div>
 </div>
+<div class="menu-group">
+<h3>Färg/toning</h3>
+<div class="service-group"><span class="service-group-name">Färg/toning</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Färg/toning</span><span class="price-item-duration">90 min</span></div><div class="price-item-price"><span class="price-item-amount">1290</span></div><button class="price-item-book-btn" type="button" data-service-name="Färg/toning" data-duration-minutes="90">Boka</button></div>
 </div>
-    <!--/FIELD:prices--><!--/FIELD:services-->
+<div class="service-group"><span class="service-group-name">Färg/toning klipp</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Färg/toning klipp</span><span class="price-item-duration">120 min</span></div><div class="price-item-price"><span class="price-item-amount">1690</span></div><button class="price-item-book-btn" type="button" data-service-name="Färg/toning klipp" data-duration-minutes="120">Boka</button></div>
+</div>
+<div class="service-group"><span class="service-group-name">Färg/toning slingor</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Färg/toning slingor</span><span class="price-item-duration">135 min</span></div><div class="price-item-price"><span class="price-item-amount">1590</span></div><button class="price-item-book-btn" type="button" data-service-name="Färg/toning slingor" data-duration-minutes="135">Boka</button></div>
+</div>
+<div class="service-group"><span class="service-group-name">Färg/toning sling klipp</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Färg/toning sling klipp</span><span class="price-item-duration">150 min</span></div><div class="price-item-price"><span class="price-item-amount">1790</span></div><button class="price-item-book-btn" type="button" data-service-name="Färg/toning sling klipp" data-duration-minutes="150">Boka</button></div>
+</div>
+<div class="service-group"><span class="service-group-name">Bottenfärg 2cm klipp</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Bottenfärg 2cm klipp</span><span class="price-item-duration">90 min</span></div><div class="price-item-price"><span class="price-item-amount">1290</span></div><button class="price-item-book-btn" type="button" data-service-name="Bottenfärg 2cm klipp" data-duration-minutes="90">Boka</button></div>
+</div>
+</div>
+<div class="menu-group">
+<h3>Nyansering</h3>
+<div class="service-group"><span class="service-group-name">Nyansering</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Nyansering</span><span class="price-item-duration">45 min</span></div><div class="price-item-price"><span class="price-item-amount">790</span></div><button class="price-item-book-btn" type="button" data-service-name="Nyansering" data-duration-minutes="45">Boka</button></div>
+</div>
+<div class="service-group"><span class="service-group-name">Nyansering klipp</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Nyansering klipp</span><span class="price-item-duration">60 min</span></div><div class="price-item-price"><span class="price-item-amount">1290</span></div><button class="price-item-book-btn" type="button" data-service-name="Nyansering klipp" data-duration-minutes="60">Boka</button></div>
+</div>
+</div>
+<div class="menu-group">
+<h3>Bryn frans</h3>
+<div class="service-group"><span class="service-group-name">Bryn</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Bryn</span><span class="price-item-duration">30 min</span></div><div class="price-item-price"><span class="price-item-amount">170</span></div><button class="price-item-book-btn" type="button" data-service-name="Bryn" data-duration-minutes="30">Boka</button></div>
+</div>
+<div class="service-group"><span class="service-group-name">Bryn frans</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Bryn frans</span><span class="price-item-duration">30 min</span></div><div class="price-item-price"><span class="price-item-amount">340</span></div><button class="price-item-book-btn" type="button" data-service-name="Bryn frans" data-duration-minutes="30">Boka</button></div>
+</div>
+<div class="service-group"><span class="service-group-name">Frans</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Frans</span><span class="price-item-duration">30 min</span></div><div class="price-item-price"><span class="price-item-amount">170</span></div><button class="price-item-book-btn" type="button" data-service-name="Frans" data-duration-minutes="30">Boka</button></div>
+</div>
+</div>
+<div class="menu-group">
+<h3>Uppsättning</h3>
+<div class="service-group">
+<div class="price-item"><div class="price-item-info"><span class="price-item-duration">120 min</span></div><div class="price-item-price"><span class="price-item-amount">2500</span></div><button class="price-item-book-btn" type="button" data-service-name="Brud" data-duration-minutes="120">Boka</button></div>
+</div>
+<div class="service-group">
+<div class="price-item"><div class="price-item-info"><span class="price-item-duration">20 min</span></div><div class="price-item-price"><span class="price-item-amount">0</span></div><button class="price-item-book-btn" type="button" data-service-name="Brudtest" data-duration-minutes="20">Boka</button></div>
+</div>
+<div class="service-group"><span class="service-group-name">Bal</span>
+<div class="price-item"><div class="price-item-info"><span class="price-item-name">Bal</span><span class="price-item-duration">60 min</span></div><div class="price-item-price"><span class="price-item-amount">890</span></div><button class="price-item-book-btn" type="button" data-service-name="Bal" data-duration-minutes="60">Boka</button></div>
+</div>
+</div>
+</div>
+      <!--/FIELD:prices--><!--/FIELD:services-->
+    </div>
   </section>
-
-  <section class="section reveal" id="omdomen"><div class="reviews-block is-airy"><div class="rv-head"><div><span class="rv-eyebrow">Omdömen</span><h2 class="rv-title">Vad kunderna säger</h2></div></div><div class="rv-airy" style="--rv-cols:2"><figure class="rv-item"><span class="stars" data-rating="5" aria-label="5 av 5"></span><blockquote class="review-quote" data-review-author="Caroline Fogel">Trevlig och duktig. Kan både klippa och färga lockigt hår.</blockquote><figcaption class="rv-cite">augusti 2020</figcaption></figure><figure class="rv-item"><span class="stars" data-rating="5" aria-label="5 av 5"></span><blockquote class="review-quote" data-review-author="Josefin Lindholm">Hur duktig som helst</blockquote><figcaption class="rv-cite">september 2023</figcaption></figure></div><p class="rv-score"><span class="stars" data-rating="3.8" aria-hidden="true"></span><span>3,8 av 5 från 10 omdömen på Google</span><a class="rv-link" href="https://www.google.com/maps/search/?api=1&amp;query=ellesse%20Ulricehamn" target="_blank" rel="noopener">Läs alla på Google</a></p></div></section>
-
-  <section class="section reveal" id="om-oss"><div class="about-block is-panel no-follow"><span class="about-eyebrow">Om oss</span><h2 class="about-title">ellesse</h2><p class="about-lede">Hårsalong på Storgatan 15 i Ulricehamn. Hos oss bokar du klippning, färg &amp; slingor och styling. Boka online dygnet runt.</p></div></section>
-
-  <section class="section reveal vs vs-side vl-side" id="oppettider"><span class="vs-eyebrow">Besök oss</span><!--FIELD:address--><h2 class="vs-title">Storgatan 15</h2><p class="vs-sub">Rådmansgränd, 523 30 Ulricehamn</p><!--/FIELD:address--><div class="vs-split"><div class="vs-side-hours"><!--FIELD:opening_hours--><ul class="hours-list vs-hours vs-hours-side"><li><span class="hd-day">Måndag</span><span class="hd-time">09:00–18:00</span></li><li><span class="hd-day">Tisdag</span><span class="hd-time">09:00–18:00</span></li><li><span class="hd-day">Onsdag</span><span class="hd-time">Stängt</span></li><li><span class="hd-day">Torsdag</span><span class="hd-time">09:00–18:00</span></li><li><span class="hd-day">Fredag</span><span class="hd-time">09:00–16:00</span></li><li><span class="hd-day">Lördag</span><span class="hd-time">Stängt</span></li><li><span class="hd-day">Söndag</span><span class="hd-time">Stängt</span></li></ul><!--/FIELD:opening_hours--></div><div class="vs-side-find" id="hitta"><span class="vs-label">Hitta hit</span><p class="vs-stack">Storgatan 15<br>Rådmansgränd, 523 30 Ulricehamn</p><p class="vs-side-map"><a class="vs-btn" href="https://www.google.com/maps/search/?api=1&amp;query=Storgatan%2015%2C%20R%C3%A5dmansgr%C3%A4nd%2C%20523%2030%20Ulricehamn" target="_blank" rel="noopener">Visa på karta</a></p><span class="vs-label">Kontakt</span><p class="vs-stack"><!--FIELD:phone--><a href="tel:032112377">0321-123 77</a><!--/FIELD:phone--><br><!--FIELD:email--><span class="vs-muted">E-postadress fylls i här inom kort.</span><!--/FIELD:email--></p><div class="vs-btns"><a class="vs-btn solid" href="#tjanster">Boka tid</a></div></div></div></section>
-
-  <section class="section reveal" id="bra-att-veta"><div class="faq-block is-centered"><div class="faq-head"><span class="faq-eyebrow">Bra att veta</span><h2 class="faq-title">Vanliga frågor</h2></div><div class="faq-list"><details class="faq-item"><summary>Hur bokar jag?</summary><p>Välj en behandling i prislistan och tryck på Boka. Välj sedan frisör och en tid som passar, och fyll i dina uppgifter. Tiden är bokad direkt.</p></details><details class="faq-item"><summary>Kan jag avboka eller flytta min tid?</summary><p>Ja. Ring oss så hjälper vi dig.</p></details><details class="faq-item"><summary>Hur långt fram kan jag boka?</summary><p>Upp till sex månader framåt, direkt här på sidan.</p></details><details class="faq-item"><summary>Varför står det &quot;från&quot; vid vissa priser?</summary><p>Priset kan bero på hårets längd och tjocklek, och på vad behandlingen kräver. Fråga gärna om du vill veta mer innan ditt besök.</p></details></div></div></section>
+  <section class="section reveal" id="omdomen" aria-label="Omdömen"><figure class="lugn-exempel lockar"><img src="https://images.unsplash.com/photo-1759865775535-7e4e3d2bbf3a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3wxMDE3MjMyfDB8MXxzZWFyY2h8MXx8aGFpciUyMHRleHR1cmUlMjBjbG9zZSUyMHVwfGVufDF8MHx8fDE3OTc4NzgwNTZ8MA&ixlib=rb-4.1.0&q=80&w=1800" alt="Mörkt, lockigt hår i närbild" loading="lazy"><figcaption>Exempelbild · era egna foton visas här. Foto: <a href="https://unsplash.com/@cherstve_pechivo">Liana S</a> på <a href="https://unsplash.com">Unsplash</a></figcaption></figure><h2>Från dem som suttit i stolen</h2><div class="citat"><div class="ett-citat"><blockquote class="review-quote" data-review-author="Caroline Fogel">Trevlig och duktig. Kan både klippa och färga lockigt hår.</blockquote><p class="citat-namn">Caroline Fogel, Google</p></div><div class="ett-citat"><blockquote class="review-quote" data-review-author="Josefin Lindholm">Hur duktig som helst</blockquote><p class="citat-namn">Josefin Lindholm, Google</p></div></div></section>
+  
+  <section class="section reveal" id="om-oss"><div class="about-block is-facts"><div class="about-copy"><span class="about-eyebrow">Om oss</span><h2 class="about-title">ellesse</h2><p class="about-text">Hårsalong i Ulricehamn. Boka online dygnet runt.</p></div><div class="about-facts"><div class="about-fact"><span class="about-fact-label">Frisör</span><span class="about-fact-value">Julie</span></div><div class="about-fact"><span class="about-fact-label">Adress</span><span class="about-fact-value">Storgatan 15, Ulricehamn</span></div><div class="about-fact"><span class="about-fact-label">Boka</span><span class="about-fact-value">Online, dygnet runt</span></div></div></div></section>
+  
+  <section class="section reveal vs vs-hours-section vl-card" id="oppettider"><div class="vs-card"><span class="vs-eyebrow">Besök oss</span><h2 class="vs-title">Öppettider</h2><!--FIELD:opening_hours--><ul class="hours-list vs-hours vs-hours-card"><li><span class="hd-day">Måndag</span><span class="hd-time">09:00–18:00</span></li><li><span class="hd-day">Tisdag</span><span class="hd-time">09:00–18:00</span></li><li><span class="hd-day">Onsdag</span><span class="hd-time">Stängt</span></li><li><span class="hd-day">Torsdag</span><span class="hd-time">09:00–18:00</span></li><li><span class="hd-day">Fredag</span><span class="hd-time">09:00–16:00</span></li><li><span class="hd-day">Lördag</span><span class="hd-time">Stängt</span></li><li><span class="hd-day">Söndag</span><span class="hd-time">Stängt</span></li></ul><!--/FIELD:opening_hours--></div></section><section class="section reveal vs vs-find vl-card" id="hitta"><span class="vs-eyebrow">Hitta hit</span><!--FIELD:address--><h2 class="vs-addr">Storgatan 15, Rådmansgränd, 523 30 Ulricehamn</h2><!--/FIELD:address--><p class="vs-row"><!--FIELD:phone--><a href="tel:032112377">0321-123 77</a><!--/FIELD:phone--><i></i><!--FIELD:email--><span class="vs-muted">E-postadress fylls i här inom kort.</span><!--/FIELD:email--><i></i><a href="https://www.google.com/maps/search/?api=1&amp;query=Storgatan%2015%2C%20R%C3%A5dmansgr%C3%A4nd%2C%20523%2030%20Ulricehamn" target="_blank" rel="noopener">Visa på karta</a></p><div class="vs-map is-framed"><iframe title="Karta över ellesse" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=Storgatan%2015%2C%20R%C3%A5dmansgr%C3%A4nd%2C%20523%2030%20Ulricehamn&amp;output=embed"></iframe></div><p class="vs-links"> <!--FIELD:facebook--><a class="social-link" href="https://www.facebook.com/p/Ellesse-Ulricehamn-100054414103600/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8.5h2.5V5H14c-2.2 0-3.5 1.4-3.5 3.6V11H8v3.3h2.5V21H14v-6.7h2.4l.5-3.3H14V9.2c0-.5.2-.7 1-.7z"/></svg><span>Facebook</span></a><!--/FIELD:facebook--></p></section>
+  <section class="section reveal" id="bra-att-veta"><div class="faq-block is-centered"><div class="faq-head"><span class="faq-eyebrow">Bra att veta</span><h2 class="faq-title">Vanliga frågor</h2></div><div class="faq-list"><details class="faq-item"><summary>Hur bokar jag?</summary><p>Välj en behandling i prislistan och tryck på Boka. Välj sedan frisör och en tid som passar, och fyll i dina uppgifter. Tiden är bokad direkt.</p></details><details class="faq-item"><summary>Kan jag avboka eller flytta min tid?</summary><p>Ja. Anger du din e-post när du bokar får du en bekräftelse med en länk där du kan avboka. Vill du byta tid avbokar du och bokar en ny. Du kan också ringa oss.</p></details><details class="faq-item"><summary>Hur långt fram kan jag boka?</summary><p>Upp till sex månader framåt, direkt här på sidan.</p></details></div></div></section>
 </main>
-
 <footer class="site-footer">
-  <p class="footer-name"><!--FIELD:company_name-->ellesse<!--/FIELD:company_name--></p>
-  <p class="footer-line">Klippning och färgning i centrala Ulricehamn</p>
-  <p class="footer-contact">
-    <!--FIELD:address-->Storgatan 15, Rådmansgränd, 523 30 Ulricehamn<!--/FIELD:address-->
-    · <!--FIELD:phone--><a href="tel:032112377">0321-123 77</a><!--/FIELD:phone-->
-  </p>
+  <div class="slut"><p class="marke"><img src="logo.png" alt="ellesse" width="720" height="720"></p><div class="slut-fakta"><p><!--FIELD:company_name-->ellesse<!--/FIELD:company_name--></p><p><!--FIELD:address-->Storgatan 15, Rådmansgränd, 523 30 Ulricehamn<!--/FIELD:address--></p><p><a href="tel:+4632112377"><!--FIELD:phone-->0321-123 77<!--/FIELD:phone--></a></p></div></div>
 </footer>
-
-<div class="booking-widget-backdrop" id="bookingWidget" data-company-id="c0053691-eda5-4217-8a21-05d8c6102c6c" data-api-base="https://aios-demo-sites-production.up.railway.app">
+<a id="boka-nu" class="btn btn-primary" href="#tjanster">Boka tid</a>
+<div class="booking-widget-backdrop" id="bookingWidget" data-company-id="c0053691-eda5-4217-8a21-05d8c6102c6c" data-api-base="https://app.digishift.se">
   <div class="booking-widget-modal" role="dialog" aria-modal="true" aria-label="Boka tid"></div>
 </div>
 <script src="site-kit.js" defer></script>
+<script src="script.js" defer></script>
 </body>
 </html>
