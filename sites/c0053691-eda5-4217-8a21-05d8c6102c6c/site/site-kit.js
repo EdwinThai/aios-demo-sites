@@ -80,6 +80,9 @@
    * wirePriceMenu() (which then counts real services, not group rows) and
    * wireBookingFlow() (which reads each row's variants off the button).
    */
+  /** A price as the customer reads it: written as only a number ("800", "från 420") it gets its kr (2026-12-27). The
+   *  same rule as priceLabelText on the server (config/siteDataSync.ts), or the live comparison would redraw the list. */
+  function priceText(label) { var t = String(label || "").replace(/\s+/g, " ").trim(); return /^(från |fr\. ?|ca\.? |cirka )?\d[\d\s.,]*([-–]\s?\d[\d\s.,]*)?$/i.test(t) ? t + " kr" : t; }
   function wireServiceGroups() {
     Array.prototype.forEach.call(document.querySelectorAll(".service-group"), function (group) {
       if (group.classList.contains("sg-built")) return;
@@ -97,8 +100,8 @@
         return {
           name: (btn && btn.getAttribute("data-service-name")) || (n ? n.textContent.trim() : "Tjänst"),
           durationMinutes: duration,
-          priceLabel: amount ? ((from ? "från " : "") + amount.textContent.trim()).trim() : "",
-          amountText: amount ? amount.textContent : "",
+          priceLabel: amount ? priceText((from ? "från " : "") + amount.textContent.trim()) : "",
+          amountText: amount ? priceText(amount.textContent) : "",
         };
       });
       if (!groupName) groupName = variants[0].name;
@@ -126,7 +129,8 @@
       var price = document.createElement("div");
       price.className = "price-item-price";
       if (min !== null) {
-        if (variants.length > 1) {
+        // one service with a "från" price keeps it too (2026-12-23, Frisseboa: "från 1 690 kr" was shown as "1 690 kr")
+        if (variants.length > 1 || /^från /i.test(variants[0].priceLabel)) {
           var fromEl = document.createElement("span");
           fromEl.className = "price-item-from";
           fromEl.textContent = "Från";
@@ -251,7 +255,8 @@
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitMenu);
       var lastW = root.clientWidth;
       if (window.ResizeObserver) {
-        new ResizeObserver(function () { if (root.clientWidth !== lastW) { lastW = root.clientWidth; fitMenu(); } }).observe(root);
+        // Measured in the next frame: changing the layout inside the observer's own call is reported as a script error in Safari.
+        new ResizeObserver(function () { if (root.clientWidth !== lastW) { lastW = root.clientWidth; requestAnimationFrame(fitMenu); } }).observe(root);
       } else {
         window.addEventListener("resize", fitMenu);
       }
@@ -1046,8 +1051,8 @@
    * once the network problem is fixed, a demo silently creating REAL
    * booking rows would be its own bug.
    *
-   * So every generated site defaults to demo mode (fully client-side,
-   * zero network calls, nothing persisted) UNLESS the booking root element
+   * So every generated site defaults to demo mode (nothing sent, nothing
+   * persisted) UNLESS the booking root element
    * carries `data-live="true"` — a deliberate, human, later flip (set once
    * the business is actually operating for real, e.g. via the portal) that
    * this file otherwise never sets on its own. Demo mode is not a
@@ -1056,6 +1061,13 @@
    * tutorialVideo.ts already uses, so the tutorial and the live demo site
    * always tell the same story) — just answered locally instead of over
    * the network.
+   *
+   * Since 2026-12-23 the popup's demo READS the salon's own people, hours,
+   * free times and lengths from the server, like the live one (Edwin, on a
+   * demo with Anna, Sebastian and five times a day: "tiderna stämmer inte,
+   * jag vill ändå att de ska visa ganska korrekt"). It still sends nothing.
+   * The example below is what is left when there is nothing to read: no
+   * answer, no staff, no open day, or the sales film (#film).
    */
   var DEMO_STAFF = [
     { id: "demo-staff-anna", name: "Anna", title: "Personal" },
@@ -1184,6 +1196,8 @@
     var s = String(raw || "").replace(/[\s\-().\/]/g, "");
     if (/^\+46/.test(s)) s = "0" + s.slice(3).replace(/^0/, "");
     else if (/^0046/.test(s)) s = "0" + s.slice(4).replace(/^0/, "");
+    // a mobile number has ten digits: one missing is a typo, and then the salon can't reach the customer
+    if (/^07/.test(s)) return /^\d{10}$/.test(s);
     return /^0\d{7,9}$/.test(s) || /^\+\d{7,15}$/.test(s);
   }
 
@@ -1278,6 +1292,12 @@
   function bookingUnconfirmedText() {
     var number = salonPhone();
     return "Vi kunde inte bekräfta bokningen. Den kan ändå ha gått igenom, så titta efter ett bekräftelsemejl innan du försöker igen" + (number ? " eller ring salongen på " + number + "." : ".");
+  }
+  /** A random id for one booking, impossible to guess; none where the browser can't make one. */
+  function bookingRef() {
+    try {
+      return Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(20)), function (n) { return ("0" + n.toString(16)).slice(-2); }).join("");
+    } catch (e) { return undefined; }
   }
   // fetch that gives up after `ms`. An answer of any kind resolves; callers decide what a bad status means.
   function apiFetch(url, options, ms) {
@@ -1586,7 +1606,7 @@
               services.forEach(function (s) {
                 var opt = document.createElement("option");
                 opt.value = s.id;
-                opt.textContent = s.name + " (" + s.duration_minutes + " min, " + s.price_label + ")";
+                opt.textContent = s.name + " (" + s.duration_minutes + " min, " + priceText(s.price_label) + ")";
                 serviceSelect.appendChild(opt);
               });
               serviceSelect.style.display = services.length > 0 ? "" : "none";
@@ -2003,6 +2023,10 @@
     var demoNote = looksLive ? null : mk("p", "bf-demo-note", DEMO_NOTE);
     [head, demoNote, progress, summary, body, foot].forEach(function (n) { if (n) modal.appendChild(n); });
 
+    // Whether people and times are the salon's own, from the server: always when live, in a demo once it has answered
+    // (see loadStaff); false = the example (DEMO_STAFF).
+    var ownTimes = isLive;
+
     // ---- state ----
     var state = null;
     var steps = [];
@@ -2010,10 +2034,42 @@
     var staffList = null; // null = not loaded yet
     var refreshTimer = null;
     var dismissPicker = null; // set while the time step's week picker is open
+    var sending = null; // the booking (its state) that has been sent and not answered yet
+
+    // The browser's own way back (the phone's button or swipe) goes one step back in the booking, and closes it from the
+    // first step, instead of leaving the salon's page: one history entry per step. Not inside a frame (film, editor).
+    var histOn = window.top === window && !!(window.history && history.pushState);
+    var hist = 0; // entries of ours behind the step on screen
+    var histSkip = false; // the next popstate is our own
+    if (histOn && history.state && history.state.bf) history.replaceState(null, ""); // reloaded in the middle of a booking
+    function histPush() {
+      if (!histOn || histSkip) return;
+      try { history.pushState({ bf: hist + 1 }, ""); hist++; } catch (e) { histOn = false; }
+    }
+    function histGo(n) { histSkip = true; history.go(n); }
+    window.addEventListener("popstate", function (e) {
+      if (histSkip) { histSkip = false; return; }
+      var to = (e.state && e.state.bf) || 0, back = hist - to;
+      if (back < 0) { histGo(back); return; } // "forward" to a step that is no longer open
+      if (!back) return;
+      hist = to;
+      if (sending && sending === state) { histPush(); return; } // stays until the salon has answered
+      if (dismissPicker) { dismissPicker(); histPush(); return; }
+      if (!to || steps[stepIndex] === "done") { close(); return; }
+      while (back-- > 0) stepBack();
+    });
 
     function loadStaff() {
       if (staffList) return Promise.resolve(staffList);
-      if (!isLive) { staffList = DEMO_STAFF; return Promise.resolve(staffList); }
+      if (filmMode) { staffList = DEMO_STAFF; return Promise.resolve(staffList); }
+      if (!isLive) {
+        // a demo never gets stuck on the network: no quick answer, nobody there or no open day ahead = the example
+        return Promise.all([
+          apiJson(apiBase + "/bookings/" + companyId + "/staff", QUICK_TIMEOUT_MS),
+          apiJson(apiBase + "/bookings/" + companyId + "/next-available?durationMinutes=" + state.service.durationMinutes + serviceParam(), QUICK_TIMEOUT_MS),
+        ]).then(function (got) { return Array.isArray(got[0]) && got[0].length && got[1] && got[1].date ? got[0] : null; }, function () { return null; })
+          .then(function (rows) { ownTimes = !!rows; staffList = rows || DEMO_STAFF; return staffList; });
+      }
       return apiJson(apiBase + "/bookings/" + companyId + "/staff")
         .then(function (rows) { staffList = Array.isArray(rows) ? rows : []; return staffList; })
         .catch(function () { return null; });
@@ -2028,7 +2084,7 @@
     function catalogKey(name) {
       return String(name || "").toLowerCase().replace(/[‐-―]/g, "-").replace(/\s+/g, " ").replace(/^[\s.,:;·-]+|[\s.,:;·-]+$/g, "").trim();
     }
-    if (isLive) {
+    if (!filmMode) {
       fetch(apiBase + "/bookings/" + companyId + "/services")
         .then(function (r) { return r.ok ? r.json() : []; })
         .then(function (rows) {
@@ -2046,9 +2102,11 @@
       return state.service && state.service.name ? "&serviceName=" + encodeURIComponent(state.service.name) : "";
     }
 
+    // A salon whose people aren't known has one person with the salon's own name: that is not a hairdresser's name
+    var salonName = ((document.querySelector('meta[property="og:site_name"]') || {}).content || "").trim().toLowerCase();
     function staffName(id) {
       var s = (staffList || []).filter(function (x) { return x.id === id; })[0];
-      return s ? s.name : "";
+      return s && String(s.name).trim().toLowerCase() !== salonName ? s.name : "";
     }
 
     function renderSummary() {
@@ -2093,7 +2151,14 @@
       else renderDoneStep();
       try { title.focus({ preventScroll: true }); } catch (e) {}
     }
-    function next() { goTo(stepIndex + 1); }
+    function next() {
+      if (steps[stepIndex + 1] !== "done") histPush();
+      goTo(stepIndex + 1);
+    }
+    function stepBack() {
+      if (steps[stepIndex] === "details") state.slot = null;
+      goTo(stepIndex - 1);
+    }
 
     // ---- step: pick the exact treatment within a broad group ----
     function renderVariantStep() {
@@ -2209,7 +2274,7 @@
     }
     function firstFreeWeek() {
       var duration = state.service.durationMinutes;
-      if (!isLive) {
+      if (!ownTimes) {
         var d = new Date();
         for (var i = 0; i < 14; i++) {
           var dateStr = isoDate(d);
@@ -2266,6 +2331,12 @@
         who.appendChild(whoBtn("Vem som helst", "any", anyAvatar));
         list.forEach(function (p) { who.appendChild(whoBtn(p.name, p, mk("span", "bf-avatar", initials(p.name)))); });
         body.appendChild(who);
+        // the row is drawn anew from its left end: keep the person chosen in sight
+        var chosen = who.querySelector('[aria-pressed="true"]');
+        if (chosen) {
+          var cr = chosen.getBoundingClientRect(), wr = who.getBoundingClientRect();
+          who.scrollLeft += cr.left - wr.left - (wr.width - cr.width) / 2;
+        }
       }
 
       // ---- which week ----
@@ -2416,7 +2487,10 @@
             var b = mk("button", "slot-btn bf-slot", time);
             b.type = "button";
             b.addEventListener("click", function () {
-              state.slot = { dateStr: dateStr, time: time, staffId: week.whoHas[dateStr + "|" + time][0] };
+              // Several free and nobody chosen: the server gives the booking to the one with the least booked, so no
+              // name is said until it has answered. A demo asks no server and takes the first one.
+              var who = week.whoHas[dateStr + "|" + time];
+              state.slot = { dateStr: dateStr, time: time, staffId: isLive && who.length > 1 ? null : who[0] };
               state.notice = "";
               next();
             });
@@ -2449,12 +2523,17 @@
               jobs.push(Promise.resolve({ dateStr: dateStr, staffId: p.id, slots: [], closed: false, tooFarAhead: true }));
               return;
             }
-            if (!isLive) {
+            if (!ownTimes) {
               jobs.push(Promise.resolve({ dateStr: dateStr, staffId: p.id, slots: demoSlotsForDate(dateStr, p.id, duration), closed: d.getDay() === 0 }));
               return;
             }
             jobs.push(apiJson(apiBase + "/bookings/" + companyId + "/availability?staffId=" + p.id + "&date=" + dateStr + "&durationMinutes=" + duration + serviceParam())
-              .then(function (res) { return { dateStr: dateStr, staffId: p.id, slots: res.slots || [], closed: !!res.closed, timeOff: !!res.timeOff }; })
+              .then(function (res) {
+                var slots = res.slots || [];
+                // a time "booked" in this demo is gone from it, like a real one would be
+                if (!isLive) slots = slots.filter(function (t) { return !overlapsDemoBooking(dateStr, hmToMin(t), duration, p.id); });
+                return { dateStr: dateStr, staffId: p.id, slots: slots, closed: !!res.closed, timeOff: !!res.timeOff };
+              })
               .catch(function () { return { dateStr: dateStr, staffId: p.id, slots: [], closed: false, failed: true }; }));
           });
         });
@@ -2551,7 +2630,8 @@
         firstFreeWeek().then(function (offset) { if (steps[stepIndex] !== "time" || state.staff !== askedFor) return; state.weekOffset = offset; loadWeek(); });
       }
       clearInterval(refreshTimer);
-      refreshTimer = setInterval(function () {
+      // nobody else books in a demo: nothing to look for again
+      if (isLive) refreshTimer = setInterval(function () {
         if (popup.classList.contains("is-open") && steps[stepIndex] === "time" && document.visibilityState === "visible" && daysRow.isConnected) loadWeek(true);
       }, 15000);
     }
@@ -2676,7 +2756,7 @@
       title.textContent = "Dina uppgifter";
       // 2026-11-14: one name field instead of two, the phone's own autofill on every field, the message behind a
       // link, and the summary only here (the line under the heading is hidden on this step, see goTo).
-      var staffLabel = state.slot && state.slot.staffId ? staffName(state.slot.staffId) : "";
+      var staffLabel = state.slot.staffId ? staffName(state.slot.staffId) : "Vem som helst";
       var card = mk("dl", "bf-recap");
       [
         ["Tjänst", state.service.name + " · " + state.service.durationMinutes + " min" + (state.service.priceLabel ? " · " + state.service.priceLabel : "")],
@@ -2741,10 +2821,17 @@
         [first, mail, tel].forEach(function (i) { i.removeAttribute("aria-invalid"); });
         err.textContent = text || "";
         err.hidden = !text;
+        // Under the field it is about, else last in the form, and always in sight: on a small screen the end of the form
+        // is below the button, and the customer saw nothing happen.
+        var place = input ? input.closest(".bd-field") : form;
+        if (err.parentNode !== place) place.appendChild(err);
         if (input) { input.setAttribute("aria-invalid", "true"); input.focus(); }
+        if (text) err.scrollIntoView({ block: "nearest" });
       }
       setFooter(looksLive ? "Bekräfta bokning" : DEMO_CONFIRM_LABEL, true, function () {
         if (!/\p{L}{2,}/u.test(first.value)) return showErr("Fyll i ditt namn.", first);
+        // the server's own rule
+        if (first.value.trim().split(/\s+/).filter(function (part) { return /\p{L}/u.test(part); }).length < 2) return showErr("Fyll i både förnamn och efternamn.", first);
         if (!isValidPhone(phone.value())) return showErr("Fyll i ett giltigt telefonnummer, t.ex. 70 123 45 67.", tel);
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail.value.trim())) return showErr("Fyll i din e-post, så skickar vi en bekräftelse.", mail);
         showErr("");
@@ -2762,44 +2849,70 @@
         if (state.contact.msg) noteParts.push("Meddelande: " + state.contact.msg);
         nextBtn.disabled = true;
         nextBtn.textContent = "Bokar…";
+        // No way back to the times until the answer comes: a customer who left would never be told that the time is
+        // theirs. The cross still closes, and the popup opens again if the time was booked.
+        var mine = state;
+        sending = mine;
+        backBtn.style.visibility = "hidden";
+        // false = another treatment is open by now (the mail tells about this one)
+        var answered = function () {
+          if (sending === mine) sending = null;
+          if (state !== mine) return false;
+          backBtn.style.visibility = "visible";
+          return true;
+        };
         if (!isLive) {
           setTimeout(function () {
+            if (!answered()) return;
             markDemoBooked(state.slot.dateStr, state.slot.time, state.slot.staffId, state.service.durationMinutes);
             next();
           }, 500);
           return;
         }
+        var asked = {
+          bookingDate: state.slot.dateStr,
+          timeLabel: state.slot.time,
+          staffId: state.slot.staffId || undefined,
+          serviceLabel: state.service.name,
+          durationMinutes: state.service.durationMinutes,
+          customerName: state.contact.name,
+          customerPhone: phone.value(),
+          customerEmail: state.contact.email,
+          customerNote: noteParts.join("\n") || undefined,
+        };
+        // The same booking sent again after a lost answer carries the same id, and the server gives back the one it made
+        // instead of saying that somebody else took the time.
+        var same = JSON.stringify(asked);
+        if (!state.sent || state.sent.what !== same) state.sent = { what: same, ref: bookingRef() };
+        asked.clientRef = state.sent.ref;
+        if (state.photos.length) asked.photos = state.photos.map(function (p) { return p.b64; });
         apiFetch(apiBase + "/bookings/" + companyId, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            bookingDate: state.slot.dateStr,
-            timeLabel: state.slot.time,
-            staffId: state.slot.staffId || undefined,
-            serviceLabel: state.service.name,
-            durationMinutes: state.service.durationMinutes,
-            customerName: state.contact.name,
-            customerPhone: phone.value(),
-            customerEmail: state.contact.email,
-            customerNote: noteParts.join("\n") || undefined,
-            photos: state.photos.length ? state.photos.map(function (p) { return p.b64; }) : undefined,
-          }),
+          body: JSON.stringify(asked),
         }, BOOKING_TIMEOUT_MS)
           .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, status: r.status, body: b }; }); })
           .then(function (res) {
-            if (res.ok) { state.confirmationEmailSent = !!(res.body && res.body.confirmationEmailSent); return next(); }
+            if (!answered()) return;
+            if (res.ok) {
+              state.confirmationEmailSent = !!(res.body && res.body.confirmationEmailSent);
+              if (res.body && res.body.staff_id) state.slot.staffId = res.body.staff_id;
+              if (!popup.classList.contains("is-open")) show();
+              return next();
+            }
+            if (!popup.classList.contains("is-open")) return;
             nextBtn.disabled = false;
             nextBtn.textContent = "Bekräfta bokning";
             if (res.status >= 500) { showErr(bookingUnconfirmedText()); return; }
             if (res.status === 409) {
-              state.slot = null;
               state.notice = "Tiden hann bokas av någon annan. Välj en ny tid.";
-              goTo(steps.indexOf("time"));
+              backBtn.click();
               return;
             }
             showErr(res.body.error || "Kunde inte boka den tiden.");
           })
           .catch(function () {
+            if (!answered()) return;
             nextBtn.disabled = false;
             nextBtn.textContent = "Bekräfta bokning";
             showErr(bookingUnconfirmedText());
@@ -2816,8 +2929,8 @@
         var start = new Date(dateStr + "T" + time + ":00"), end = new Date(start.getTime() + (minutes || 30) * 60000);
         var stamp = function (d) { return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + "T" + pad2(d.getHours()) + pad2(d.getMinutes()) + "00"; };
         var esc = function (t) { return String(t || "").replace(/\\/g, "\\\\").replace(/[,;]/g, "\\$&").replace(/\s+/g, " ").trim(); };
-        var siteName = (document.querySelector('meta[property="og:site_name"]') || {}).content || document.title.split(/\s[|–-]\s/)[0] || "";
-        var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Skyltfonstret//Bokning//SV", "BEGIN:VEVENT",
+        var siteName = (document.querySelector('meta[property="og:site_name"]') || {}).content || document.title.split(/\s[|–—-]\s/)[0] || "";
+        var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Digishift//Bokning//SV", "BEGIN:VEVENT",
           "UID:" + stamp(start) + "-" + Math.random().toString(36).slice(2) + "@bokning",
           "DTSTAMP:" + stamp(new Date()), "DTSTART:" + stamp(start), "DTEND:" + stamp(end),
           "SUMMARY:" + esc(serviceName + (siteName ? " hos " + siteName : "")),
@@ -2874,7 +2987,7 @@
       state = null;
       steps = ["done"];
       stepIndex = 0;
-      popup.classList.add("is-open");
+      show();
       backBtn.style.visibility = "hidden";
       progressFill.style.width = "100%";
       summary.hidden = true;
@@ -2904,7 +3017,7 @@
       var profile = useHairStep ? profileFor(first.name) : { questions: [] };
       state = { group: group, service: group ? { name: group.name, durationMinutes: null, priceLabel: group.priceLabel || "" } : service, variantPicked: !group, profile: profile, answers: {}, staff: null, slot: null, dayStr: null, notice: "", weekOffset: 0, weekPicked: false, contact: state && state.contact ? state.contact : null, photos: [] };
       steps = stepsFor(profile, !!group);
-      popup.classList.add("is-open");
+      show();
       var opened = state;
       loadStaff().then(function (list) {
         // Pre-pick the person whose "Boka <namn>" link brought the visitor here.
@@ -2915,15 +3028,24 @@
       });
       goTo(0);
     }
+    function show() {
+      popup.classList.add("is-open");
+      if (!hist) histPush();
+      // A finger in the popup never moves the page behind it. Not where the scroll bar takes room (a computer): the page
+      // would jump sideways.
+      if (window.innerWidth === document.documentElement.clientWidth) document.documentElement.style.overflow = "hidden";
+    }
     function close() {
       popup.classList.remove("is-open");
+      document.documentElement.style.overflow = "";
       clearInterval(refreshTimer);
+      if (hist) { histGo(-hist); hist = 0; }
     }
-    backBtn.addEventListener("click", function () {
-      var step = steps[stepIndex];
-      if (step === "details") state.slot = null;
-      goTo(stepIndex - 1);
-    });
+    backBtn.addEventListener("click", function () { if (hist > 1) history.back(); else stepBack(); });
+    // The second click of a double click lands on what the first one brought up (a time, "Stäng"): it chooses nothing.
+    modal.addEventListener("click", function (e) {
+      if (e.detail > 1 && e.target.closest(".bf-tile, .bf-slot, .bf-next")) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
     closeBtn.addEventListener("click", close);
     closeOnOutsideClick(popup, close);
     // Escape and clicks elsewhere in the popup close an open week picker
@@ -2942,13 +3064,13 @@
         var item = btn.closest(".price-item");
         var priceEl = item ? item.querySelector(".price-item-amount") : null;
         if (btn._variants) {
-          open({ name: btn.getAttribute("data-service-name") || "Behandling", variants: btn._variants, priceLabel: priceEl ? "från " + priceEl.textContent.trim() : "" });
+          open({ name: btn.getAttribute("data-service-name") || "Behandling", variants: btn._variants, priceLabel: priceEl ? priceText("från " + priceEl.textContent.trim()) : "" });
           return;
         }
         open({
           name: btn.getAttribute("data-service-name") || "Tjänst",
           durationMinutes: parseInt(btn.getAttribute("data-duration-minutes"), 10) || 30,
-          priceLabel: priceEl ? priceEl.textContent.trim() : "",
+          priceLabel: priceEl ? priceText((item.querySelector(".price-item-from") ? "från " : "") + priceEl.textContent.trim()) : "",
         });
       });
     });
@@ -3283,7 +3405,7 @@
     return String(name || "").normalize("NFC").toLowerCase().replace(/[‐-―]/g, "-").replace(/\s+/g, " ").replace(/^[\s.,:;·-]+|[\s.,:;·-]+$/g, "").trim();
   }
   function priceParts(label) {
-    var t = String(label || "").replace(/\s+/g, " ").trim();
+    var t = priceText(label);
     var m = /^från\s+(.*)$/i.exec(t);
     var amount = (m ? m[1] : t).trim();
     return { from: !!m && !!amount, amount: amount || "Pris på förfrågan" };
@@ -3521,7 +3643,29 @@
     });
   }
 
+  // Google's map only after a click (2026-12-23, visitSection.ts deferMapEmbeds): an embedded Google map sets Google's
+  // cookies and sends the visitor's IP address to Google as soon as it loads, which needs the visitor's yes. The map
+  // waits in a <template> (never loaded by the browser) until the button in its place is clicked.
+  function wireMapDefer() {
+    var slots = document.querySelectorAll(".map-defer");
+    for (var i = 0; i < slots.length; i++) {
+      (function (slot) {
+        var btn = slot.querySelector(".map-defer-btn");
+        var tpl = slot.querySelector("template");
+        if (!btn || !tpl || !tpl.content || slot.getAttribute("data-wired")) return;
+        slot.setAttribute("data-wired", "1");
+        btn.addEventListener("click", function () {
+          var map = tpl.content.cloneNode(true);
+          var frame = map.querySelector("iframe");
+          if (frame) frame.removeAttribute("loading");
+          if (slot.parentNode) slot.parentNode.replaceChild(map, slot);
+        });
+      })(slots[i]);
+    }
+  }
+
   function init() {
+    wireMapDefer();
     wireClosure();
     wireHiddenSections();
     renderStars();
